@@ -1,0 +1,67 @@
+name: Publish Aero 0.1.1
+on:
+  push:
+    branches: [release/v0.1.1]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:trixie-slim
+    timeout-minutes: 15
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git nsis xz-utils
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v0.1.1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aero-x64
+          path: |
+            dist/Aero.exe
+            dist/AeroSetup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  publish:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Aero-x64
+      - name: Publish Windows binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Aero для Windows x64
+
+          Выберите один файл в разделе Assets.
+
+          - **AeroSetup.exe** — установка для текущего пользователя с выбором ярлыка на рабочем столе.
+          - **Aero.exe** — запуск без установки. Профиль сохраняется на компьютере.
+
+          Вкладки с выгрузкой неактивных страниц, закладки, история, выбор поисковика, светлая и тёмная темы, рисованные фоны и собственные изображения.
+
+          Ранняя сборка без цифровой подписи и автоматических обновлений. Запуск на Windows пока не проверен.
+
+          ### SHA-256
+
+          ```
+          NOTES
+          sha256sum Aero.exe AeroSetup.exe >> notes.md
+          echo '```' >> notes.md
+          gh release create v0.1.1 --verify-tag --title 'Aero 0.1.1 для Windows x64' --notes-file notes.md Aero.exe AeroSetup.exe
