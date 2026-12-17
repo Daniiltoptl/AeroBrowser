@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Aero</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="icons.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <button class="brand" data-cmd="home" title="Aero">
+        <i data-i="plane"></i>Aero
+      </button>
+      <div id="tabs"></div>
+      <button data-cmd="new" title="Новая вкладка (Ctrl+T)">
+        <i data-i="newTab"></i>
+      </button>
+      <span class="space"></span>
+      <button data-panel="all" title="Все вкладки">
+        <i data-i="expand"></i>
+      </button>
+      <div class="windows">
+        <button data-cmd="min" title="Свернуть"><i data-i="minus"></i></button>
+        <button data-cmd="max" title="Развернуть">
+          <i data-i="square"></i>
+        </button>
+        <button data-cmd="quit" title="Закрыть Aero"><i data-i="x"></i></button>
+      </div>
+    </header>
+    <nav>
+      <button data-cmd="back" title="Назад"><i data-i="left"></i></button>
+      <button data-cmd="forward" title="Вперёд">
+        <i data-i="forward"></i>
+      </button>
+      <button id="reload" data-cmd="reload" title="Обновить (Ctrl+R)">
+        <i data-i="refresh"></i>
+      </button>
+      <form id="omnibox">
+        <i id="security" data-i="search"></i>
+        <input
+          id="address"
+          placeholder="Поиск или введите адрес"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Адрес"
+        />
+        <button type="button" id="star" title="Закладка (Ctrl+D)">
+          <i data-i="star"></i>
+        </button>
+      </form>
+      <button data-panel="downloads" title="Загрузки (Ctrl+J)">
+        <i data-i="download"></i>
+      </button>
+      <button data-panel="settings" title="Настройки Aero">
+        <i data-i="menu"></i>
+      </button>
+    </nav>
+    <aside>
+      <button data-cmd="home" title="Главная"><i data-i="home"></i></button>
+      <button data-panel="bookmarks" title="Закладки">
+        <i data-i="bookmark"></i>
+      </button>
+      <button data-panel="history" title="История (Ctrl+H)">
+        <i data-i="history"></i>
+      </button>
+      <hr />
+      <button data-link="https://web.telegram.org" title="Telegram">
+        <img src="icons/Telegram.svg" />
+      </button>
+      <button data-link="https://discord.com/app" title="Discord">
+        <img src="icons/Discord.svg" />
+      </button>
+      <button data-link="https://open.spotify.com" title="Spotify">
+        <img src="icons/Spotify.svg" />
+      </button>
+      <span class="space"></span>
+      <button data-panel="power" title="Экономия памяти">
+        <i data-i="leaf"></i>
+      </button>
+      <button data-panel="settings" title="Настройки">
+        <i data-i="gear"></i>
+      </button>
+    </aside>
+    <main>
+      <section id="home">
+        <div id="center">
+          <div id="clock">
+            <div class="time">
+              <i data-i="spark"></i><time></time><i data-i="spark"></i>
+            </div>
+            <div id="date"></div>
+          </div>
+          <form id="search">
+            <button
+              type="button"
+              id="engine"
+              title="Поисковая система"
+            ></button>
+            <input
+              aria-label="Поиск"
+              placeholder="Найти в интернете"
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <button class="submit" title="Найти"><i data-i="right"></i></button>
+            <div id="engines" hidden></div>
+          </form>
+          <div id="speed"></div>
+        </div>
+        <button id="scene" title="Сменить фон">
+          <i data-i="image"></i><span></span>
+        </button>
+        <button id="customize" data-panel="settings">
+          <i data-i="tune"></i>Настроить
+        </button>
+      </section>
+      <section id="error" hidden>
+        <i data-i="offline"></i>
+        <h2>Не удалось открыть страницу</h2>
+        <p></p>
+        <button data-cmd="reload" class="primary">Повторить</button>
+      </section>
+    </main>
+    <section id="panel" hidden>
+      <div class="row">
+        <h2></h2>
+        <button id="hide" title="Закрыть"><i data-i="x"></i></button>
+      </div>
+      <div id="body"></div>
+    </section>
+    <dialog>
+      <form id="edit">
+        <h2>Быстрый доступ</h2>
+        <input required maxlength="24" placeholder="Название" id="label" />
+        <input required placeholder="Адрес сайта" id="url" />
+        <div class="row">
+          <button type="button" id="remove">Удалить</button
+          ><span class="space"></span
+          ><button type="button" id="cancel">Отмена</button
+          ><button class="primary">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" hidden></div>
+  </body>
+</html>
