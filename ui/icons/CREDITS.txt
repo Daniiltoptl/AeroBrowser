@@ -1,0 +1,10 @@
+Google and DuckDuckGo marks from Dashboard Icons
+https://github.com/homarr-labs/dashboard-icons/blob/main/svg/google.svg
+https://github.com/homarr-labs/dashboard-icons/blob/main/svg/duckduckgo.svg
+
+Яндекс — @yandex/ui 3.34.0, Header/Logo/Logo.assets/rebrand/yandex-circle-ru.svg (scalable viewBox).
+https://www.npmjs.com/package/@yandex/ui/v/3.34.0
+
+YouTube, VK, Telegram, GitHub, Spotify and Discord marks from Simple Icons 16.41.0.
+https://simpleicons.org/
+All trademarks belong to their respective owners.

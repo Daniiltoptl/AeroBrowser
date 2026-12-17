@@ -16,6 +16,10 @@ let win,
   active,
   seq = 0,
   delay = 15,
+  keep = 0,
+  fast = false,
+  spare,
+  warmTimer,
   panel = false,
   rail = true
 const tabs = [],
@@ -26,7 +30,16 @@ const send = (type, value) => {
   if (win && !win.isDestroyed()) win.webContents.send('update', type, value)
 }
 const contents = (t) => t?.view?.webContents
+let pending = false
 function sync() {
+  if (pending) return
+  pending = true
+  setImmediate(() => {
+    pending = false
+    if (!win.isDestroyed()) sendState()
+  })
+}
+function sendState() {
   const h = contents(active)?.navigationHistory
   send('tabs', {
     items: tabs.map(({ id, title, url, loading, error, audible, view }) => ({
@@ -63,9 +76,17 @@ function release(tab) {
   view.webContents.close()
 }
 function sleep() {
+  if (!delay) return
+  const recent = keep
+    ? tabs
+        .filter((t) => t !== active && t.view)
+        .sort((a, b) => b.last - a.last)
+        .slice(0, keep)
+    : []
   let changed = false
   for (const t of tabs) {
     if (
+      !recent.includes(t) &&
       canSleep(t, active, delay, Date.now()) &&
       !contents(t).isCurrentlyAudible()
     ) {
@@ -144,10 +165,31 @@ function keys(wc, tab) {
       tab.edited = true
   })
 }
-function attach(tab) {
-  const view = new WebContentsView({
+function makeView() {
+  return new WebContentsView({
     webPreferences: { ...prefs, partition: 'persist:sites' },
   })
+}
+// Keep at most one spare native view, without loading any site or creating a history entry.
+function prepareView() {
+  clearTimeout(warmTimer)
+  if (!fast) {
+    spare?.webContents.close()
+    spare = null
+    return
+  }
+  if (!spare)
+    warmTimer = setTimeout(() => {
+      if (fast && !win.isDestroyed() && !spare) {
+        spare = makeView()
+        spare.setVisible(false)
+      }
+    }, 350)
+}
+function attach(tab) {
+  const view = spare || makeView()
+  spare = null
+  prepareView()
   tab.view = view
   const wc = view.webContents
   win.contentView.addChildView(view)
@@ -263,7 +305,8 @@ function command(cmd, v) {
   switch (cmd) {
     case 'go': {
       const url = resolve(v.text, v.engine)
-      if (url) navigate(active, url)
+      if (url && v.newTab) create(url)
+      else if (url) navigate(active, url)
       else send('notice', 'Поддерживаются только адреса HTTP и HTTPS')
       break
     }
@@ -332,6 +375,9 @@ function command(cmd, v) {
     case 'settings':
       rail = v.rail
       delay = v.delay
+      keep = v.keep
+      fast = v.fast
+      prepareView()
       layout()
       sleep()
       break
@@ -395,7 +441,11 @@ app.whenReady().then(() => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   keys(win.webContents)
   win.on('resize', layout)
-  win.on('close', () => tabs.forEach(release))
+  win.on('close', () => {
+    fast = false
+    prepareView()
+    tabs.forEach(release)
+  })
   ipcMain.on('command', (e, cmd, v) => {
     if (
       e.sender === win.webContents &&

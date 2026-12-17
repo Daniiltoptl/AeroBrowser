@@ -1,0 +1,51 @@
+KDE Plasma Workspace Wallpapers v6.3.0. Images converted to WebP and scaled down where needed. Thumbnails are resized previews. Licenses apply to the individual images.
+CC-BY-SA-4.0 https://creativecommons.org/licenses/by-sa/4.0/
+LGPLv3 https://www.gnu.org/licenses/lgpl-3.0.html
+
+Autumn — Autumn 5.5 — RJ Quiralta — LGPLv3
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/Autumn/contents/images/2560x1600.jpg
+
+Altai — Altai — Alesya Khoteeva — CC-BY-SA-4.0
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/Altai/contents/images/5120x2880.png
+
+SafeLanding — Safe Landing — Louis Durrant — CC-BY-SA-4.0
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/SafeLanding/contents/images/5120x2880.jpg
+
+Volna — Volna — Nikita Babin — CC-BY-SA-4.0
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/Volna/contents/images/5120x2880.jpg
+
+BytheWater — By the water — Maciej Wiklo — LGPLv3
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/BytheWater/contents/images/2560x1600.jpg
+
+ColdRipple — Cold Ripple — Risto Saukonpää — LGPLv3
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/ColdRipple/contents/images/2560x1600.jpg
+
+DarkestHour — Darkest Hour — Risto Saukonpää — LGPLv3
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/DarkestHour/contents/images/2560x1600.jpg
+
+EveningGlow — Evening Glow — Ian Hex — LGPLv3
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/EveningGlow/contents/images/2560x1600.jpg
+
+FallenLeaf — Fallen Leaf — Martin Klapetek — LGPLv3
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/FallenLeaf/contents/images/2560x1600.jpg
+
+Kite — Kite — Risto Saukonpää — LGPLv3
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/Kite/contents/images/2560x1600.jpg
+
+Path — Path — Risto Saukonpää — LGPLv3
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/Path/contents/images/2560x1600.jpg
+
+summer_1am — summer 1am — Risto Saukonpää — LGPLv3
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/summer_1am/contents/images/2560x1600.jpg
+
+PastelHills — Pastel Hills — Lionel — LGPLv3
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/PastelHills/contents/images/3200x2000.jpg
+
+Shell — Shell — Lucas Andrade — CC-BY-SA-4.0
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/Shell/contents/images/5120x2880.jpg
+
+Honeywave — Honeywave — Ken Vermette — CC-BY-SA-4.0
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/Honeywave/contents/images/5120x2880.jpg
+
+MilkyWay — Milky Way — ruvkr — CC-BY-SA-4.0
+https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/v6.3.0/MilkyWay/contents/images/5120x2880.png
