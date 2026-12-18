@@ -20,6 +20,15 @@ signal="$HOME/.config/aero-owner/window-ready"
 if [[ -f $signal ]]; then
   pid=$(cat "$signal")
   if [[ $pid =~ ^[1-9][0-9]*$ ]] && kill -0 "$pid" 2>/dev/null; then
+    if [[ -f $HOME/.config/aero-service/enabled ]]; then
+      if curl -q -fsS --noproxy '*' --max-time 4 --cacert "$HOME/.config/aero-service/tls.pem" --resolve agent.aero.invalid:47822:127.0.0.1 \
+        -H 'Content-Type: application/json' -d '{}' https://agent.aero.invalid:47822/usage 2>/dev/null | grep -q '"hours"'; then
+        echo AERO_HTTPS
+      else
+        echo AERO_WAITING
+      fi
+      exit 0
+    fi
     code=$(curl -q --noproxy '*' --silent --max-time 4 --output /dev/null \
       --write-out '%{http_code}' http://127.0.0.1:47821/step) || code=000
     case $code in
