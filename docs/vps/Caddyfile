@@ -1,0 +1,17 @@
+agent.example.com {
+	@relay {
+		method POST
+		path /pair /step
+	}
+	handle @relay {
+		request_body {
+			max_size 96KB
+		}
+		reverse_proxy 127.0.0.1:47821 {
+			transport http {
+				response_header_timeout 110s
+			}
+		}
+	}
+	respond 404
+}

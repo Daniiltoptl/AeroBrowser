@@ -121,6 +121,7 @@ function currentGroup() {
 }
 if (!Object.hasOwn(scenes, cfg.scene)) cfg.scene = 'sakura'
 const headings = {
+  agent: 'Aero Agent',
   settings: 'Настроить Aero',
   bookmarks: 'Закладки',
   history: 'История',
@@ -421,6 +422,7 @@ function render(state) {
       pick.title = pick.lastChild.textContent = t.title
   }
   if (changed) $('.selected').scrollIntoView({ inline: 'nearest' })
+  if (panel === 'agent') assistantSite(page.url)
   if (panel === 'all' || panel === 'power') list()
 }
 $('#tabs').onwheel = (e) => ($('#tabs').scrollLeft += e.deltaY)
@@ -428,7 +430,8 @@ function show(name) {
   panel = name
   $('#panel').hidden = !name
   document.body.classList.toggle('open', !!name)
-  send('panel', !!name)
+  send('panel', name)
+  $('#agent-button').classList.toggle('current', name === 'agent')
   $('aside [data-cmd="home"]').classList.toggle('current', !page?.url && !name)
   document
     .querySelectorAll('aside [data-panel]')
@@ -436,6 +439,7 @@ function show(name) {
   if (!name) return
   $('#panel h2').textContent = headings[name]
   $('#panel').scrollTop = 0
+  if (name === 'agent') return assistantPanel()
   if (name === 'settings') {
     category = currentGroup()
     section = 'view'
@@ -805,6 +809,12 @@ document.onclick = (e) => {
 }
 listen((type, data) => {
   switch (type) {
+    case 'host':
+      if (panel === 'agent') hostUpdate(data)
+      break
+    case 'agent':
+      if (panel === 'agent') assistantUpdate(data)
+      break
     case 'tabs':
       render(data)
       break
@@ -836,8 +846,8 @@ listen((type, data) => {
       else show(data)
   }
 })
-if (!localStorage.getItem('greeted')) {
-  localStorage.setItem('greeted', '1')
+if (!localStorage.getItem('greeted-v3')) {
+  localStorage.setItem('greeted-v3', '1')
   playWelcome()
 }
 shortcuts()

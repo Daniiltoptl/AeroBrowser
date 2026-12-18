@@ -1,7 +1,7 @@
 {
   "name": "aero-browser",
   "productName": "Aero",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -10,7 +10,8 @@
     "smoke": "node test/smoke.js",
     "build": "electron-packager . Aero --out=dist --overwrite --asar --ignore=\"^/(test|dist|docs|installer)(/|$)\"",
     "build:win": "npm run build -- --platform=win32 --arch=x64 --icon=ui/aero.ico",
-    "exe": "npm run build:win && node installer/build.js"
+    "exe": "npm run build:win && node installer/build.js",
+    "smoke:agent": "node test/agent-smoke.js"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",

@@ -807,75 +807,103 @@ dialog::backdrop {
   inset: 0;
   display: grid;
   place-items: center;
-  background:
-    radial-gradient(ellipse at 85% 12%, #ffc39f 0%, transparent 50%),
-    radial-gradient(ellipse at 14% 100%, #638bfc 0%, transparent 70%),
-    linear-gradient(145deg, #4342ad, #a96fc5 52%, #fa889f);
+  overflow: hidden;
   color: white;
+  background: #274c94;
+  cursor: pointer;
   animation: leave 0.45s ease 3.2s forwards;
 }
-.hello-mark {
+#welcome:before {
+  content: '';
   position: absolute;
-  top: 9%;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 19px;
-  font-weight: 800;
-}
-.hello-mark svg {
-  width: 25px;
-  height: 25px;
+  inset: -13%;
+  background:
+    radial-gradient(
+      ellipse 45% 66% at 16% 93%,
+      #ffbd79 3%,
+      #fe5c47 39%,
+      transparent 77%
+    ),
+    radial-gradient(ellipse 39% 54% at 55% 92%, #ed4770 1%, transparent 88%),
+    radial-gradient(
+      ellipse 48% 53% at 85% 18%,
+      #aff5fe 0%,
+      #5bc3fa 34%,
+      transparent 86%
+    ),
+    radial-gradient(ellipse 54% 55% at 2% 8%, #7d89ff 0%, transparent 90%),
+    linear-gradient(147deg, #0a3b97 4%, #142067 52%, #602484 83%, #a53487);
+  animation: drift 4s ease-out both;
 }
 #welcome button {
   position: absolute;
-  bottom: 8%;
-  padding: 10px 21px;
-  border-radius: 25px;
-  border: 1px solid #ffffff63;
-  background: #251a501c;
+  bottom: 8.5%;
+  padding: 12px 30px;
+  background: none;
+  font-size: clamp(14px, 1.2vw, 20px);
+  font-weight: 550;
+  letter-spacing: -0.25px;
+  text-shadow: 0 1px 10px #35162d44;
+  animation: reveal 0.6s 1.55s both;
 }
-#welcome button:hover {
-  background: #ffffff30;
+.home-indicator {
+  position: absolute;
+  bottom: 3%;
+  width: clamp(115px, 13vw, 205px);
+  height: 6px;
+  background: white;
+  border-radius: 10px;
 }
 .hello {
-  width: min(44vw, 510px);
+  width: min(39vw, 470px);
   height: auto;
-  stroke-width: 11;
-  transform: rotate(-5deg);
-  filter: drop-shadow(0 4px 18px #43266230);
+  stroke-width: 12.6;
+  transform: translateY(-4%);
+  filter: drop-shadow(0 3px 16px #18276415);
 }
 .hello path {
   stroke-dasharray: 1;
-  animation: ink 0.48s ease-in-out 0.12s both;
-}
-.hello path:nth-child(2) {
-  animation-delay: 0.55s;
-  animation-duration: 0.24s;
-}
-.hello path:last-child {
-  animation-delay: 0.76s;
-  animation-duration: 1.92s;
+  animation: ink 2.43s cubic-bezier(0.32, 0.16, 0.52, 0.87) 0.14s both;
 }
 @keyframes ink {
   from {
     stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
   }
   to {
     stroke-dashoffset: 0;
   }
 }
+@keyframes drift {
+  from {
+    transform: scale(1.2) translate(-4%, 6%);
+  }
+  to {
+    transform: scale(1) translate(3%, -2%);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @keyframes leave {
   to {
     opacity: 0;
-    transform: scale(1.04);
+    transform: translateY(-6%);
   }
 }
 #welcome.static,
-#welcome.static path {
+#welcome.static *,
+#welcome.static:before {
   animation: none;
 }
-
 /* Settings and search */
 #panel {
   scrollbar-gutter: stable;
@@ -1153,4 +1181,154 @@ dialog::backdrop {
 .no-motion * {
   animation: none !important;
   transition: none !important;
+}
+
+#agent-button {
+  color: #7855d9;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.dark #agent-button {
+  color: #d4c4ff;
+}
+#agent-button.current,
+#agent-button:hover {
+  background: var(--accent);
+  color: #282238;
+}
+#agent-button svg,
+.agent-intro svg {
+  fill: currentColor;
+}
+#assistant fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+#assistant button {
+  padding: 8px 13px;
+  width: auto;
+  min-height: 37px;
+  font-size: 13px;
+}
+#assistant p {
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 8px 0 14px;
+}
+.agent-intro {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(125deg, #a277eb30, #417aea1c);
+  margin: 12px 0 4px;
+}
+.agent-intro i {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(145deg, #9c6cfa, #5863ce);
+  border-radius: 13px;
+  width: 42px;
+  height: 42px;
+}
+.agent-intro small {
+  display: block;
+  margin-top: 3px;
+  opacity: 0.75;
+}
+#assistant input:not([type='checkbox']),
+.ask {
+  box-sizing: border-box;
+  width: 100%;
+  font:
+    500 13px Manrope,
+    sans-serif;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--mist);
+  color: inherit;
+}
+#chat-url:focus,
+.ask:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+#assistant #agent-open {
+  margin: 8px 0 0;
+  width: 100%;
+  background: var(--mist);
+}
+#assistant #agent-open:hover {
+  background: var(--bar);
+}
+#agent-site {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 750;
+}
+.ask textarea {
+  color: inherit;
+  outline: none;
+  font: inherit;
+  font-size: 14px;
+  width: 100%;
+  border: none;
+  background: none;
+  resize: vertical;
+  min-height: 64px;
+}
+#agent-go svg {
+  width: 18px;
+}
+#agent-status {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  user-select: text;
+  font-size: 13px;
+  line-height: 1.55;
+}
+#agent-status:not(:empty) {
+  background: var(--mist);
+  padding: 12px;
+  margin: 7px 0 10px;
+  border-radius: 12px;
+}
+#agent-status[data-state='confirm'] {
+  border: 1px solid var(--accent);
+}
+#agent-actions {
+  margin-bottom: 18px;
+}
+#server-invite {
+  margin-top: 12px;
+}
+#owner {
+  margin-top: 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+#owner summary {
+  font-size: 13px;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+#owner button {
+  margin: 10px 0;
+  display: flex;
+  width: 100%;
+  background: var(--mist);
+}
+#owner #host-invite {
+  background: var(--accent);
+  color: #23213b;
+}
+.agent-intro small {
+  max-width: 205px;
+  text-overflow: ellipsis;
 }

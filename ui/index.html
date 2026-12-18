@@ -10,23 +10,28 @@
     <link rel="stylesheet" href="style.css" />
     <script defer src="icons.js"></script>
     <script defer src="welcome.js"></script>
+    <script defer src="assistant.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
     <div id="welcome" hidden>
-      <div class="hello-mark"><i data-i="plane"></i>Aero</div>
-      <svg class="hello" viewBox="0 0 410 185" role="img" aria-label="Hello">
+      <svg class="hello" viewBox="0 0 433 192" role="img" aria-label="Hello">
         <path
           pathLength="1"
-          d="M17 86 C32 85 82 45 75 26 C66 2 47 100 31 151"
-        />
-        <path pathLength="1" d="M28 101 Q91 93 124 77" />
-        <path
-          pathLength="1"
-          d="M138 29 C112 75 80 192 143 128 C182 89 177 68 154 89 C127 112 133 181 204 114 C251 66 248 2 225 33 C206 60 166 192 240 128 C301 72 303 -4 276 34 C255 65 220 189 293 125 Q301 118 310 102 C327 67 350 85 330 87 C305 90 276 159 316 147 C348 137 354 87 335 93 C322 98 350 139 392 100"
+          d="M16 126
+        C50 110 114 27 89 20 C66 14 49 88 35 152
+        C46 118 71 77 91 86 C108 94 71 151 103 151
+        C130 151 198 86 167 85 C138 83 106 168 167 148
+        C202 137 278 24 246 19 C214 15 164 188 231 144
+        C264 122 331 23 301 19 C269 15 218 184 286 145
+        C301 137 311 114 328 97
+        C305 118 301 157 331 151
+        C366 145 385 81 351 85
+        C314 89 353 147 416 98"
         />
       </svg>
-      <button>Пропустить</button>
+      <button aria-label="Пропустить">Нажмите, чтобы продолжить</button>
+      <span class="home-indicator"></span>
     </div>
     <div id="shell">
       <header>
@@ -74,6 +79,9 @@
             <i data-i="star"></i>
           </button>
         </form>
+        <button data-panel="agent" title="Открыть агента" id="agent-button">
+          <i data-i="spark"></i>
+        </button>
         <button data-panel="downloads" title="Загрузки (Ctrl+J)">
           <i data-i="download"></i>
         </button>

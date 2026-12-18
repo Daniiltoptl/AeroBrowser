@@ -12,7 +12,8 @@ const path = require('node:path')
 const { safe, resolve, canSleep } = require('./navigation')
 
 app.enableSandbox()
-let win,
+let agent,
+  win,
   active,
   seq = 0,
   delay = 15,
@@ -99,6 +100,7 @@ function sleep() {
 function select(tab) {
   if (!tab) return
   if (active && active !== tab) {
+    agent?.stop()
     active.last = Date.now()
     active.view?.setVisible(false)
   }
@@ -121,6 +123,7 @@ function closeTab(tab) {
     closed.unshift(tab.url)
     closed.length = Math.min(20, closed.length)
   }
+  if (tab === active) agent.stop()
   release(tab)
   tabs.splice(i, 1)
   if (!tabs.length) create()
@@ -203,6 +206,15 @@ function attach(tab) {
     )
       create(url)
     return { action: 'deny' }
+  })
+  wc.on('did-start-navigation', (e, url, _, main) => {
+    if (
+      main &&
+      tab === active &&
+      safe(tab.url) &&
+      (!safe(url) || new URL(url).origin !== new URL(tab.url).origin)
+    )
+      agent.stop()
   })
   wc.on('will-navigate', (e, url) => {
     if (!safe(url)) e.preventDefault()
@@ -301,9 +313,14 @@ function navigate(tab, url) {
 function command(cmd, v) {
   const wc = contents(active)
   const h = wc?.navigationHistory
+  if (cmd.startsWith('agent-') || cmd.startsWith('host-')) {
+    if (panel === 'agent' || cmd === 'agent-stop') agent.handle(cmd, v)
+    return
+  }
   const target = tabs.find((t) => t.id === v)
   switch (cmd) {
     case 'go': {
+      agent.stop()
       const url = resolve(v.text, v.engine)
       if (url && v.newTab) create(url)
       else if (url) navigate(active, url)
@@ -368,7 +385,8 @@ function command(cmd, v) {
             : Math.max(-4, Math.min(6, wc.zoomLevel + (cmd === 'in' ? 1 : -1)))
       break
     case 'panel':
-      panel = !!v
+      if (v !== 'agent') agent.stop()
+      panel = v
       layout()
       win.webContents.focus()
       break
@@ -439,9 +457,11 @@ app.whenReady().then(() => {
   })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  agent = require('./agent')(() => active, send)
   keys(win.webContents)
   win.on('resize', layout)
   win.on('close', () => {
+    agent.shutdown()
     fast = false
     prepareView()
     tabs.forEach(release)

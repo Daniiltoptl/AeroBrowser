@@ -13,10 +13,10 @@ function playWelcome() {
   welcome.classList.toggle('static', reduced)
   document.querySelector('#shell').inert = true
   welcome.hidden = false
-  welcome.querySelector('button').focus({ preventScroll: true })
   dismissTimer = setTimeout(dismissWelcome, reduced ? 1500 : 3650)
 }
 welcome.onclick = dismissWelcome
+welcome.addEventListener('wheel', dismissWelcome, { passive: true })
 document.addEventListener('keydown', (e) => {
   if (!welcome.hidden && ['Enter', 'Escape', ' '].includes(e.key)) {
     e.preventDefault()
