@@ -78,7 +78,7 @@ case ${1:-} in
     case $rc in
       0) grep -Fxq AERO_ONLINE "$tmp/out" || fail 'Startup did not finish.' ;;
       55)
-        for item in MATCH_UID MATCH_CWD MATCH_RUNTIME MATCH_FLAG MATCH_PROFILE MATCH_ASAR MATCH_LOCK DENIED UNAVAILABLE; do
+        for item in DENIED UNAVAILABLE; do
           if grep -Fxq "$item" "$tmp/out"; then echo "::notice::$item"; fi
         done
         fail 'Owner profile busy. Close the previous owner window.' ;;

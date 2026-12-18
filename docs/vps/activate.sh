@@ -22,25 +22,17 @@ if pid<=1: sys.exit(1)
 try:
     fd=os.pidfd_open(pid)
     proc=Path('/proc')/str(pid)
-    args=(proc/'cmdline').read_bytes().split(b'\0')
     exe=(proc/'exe').resolve()
     release=(proc/'cwd').resolve()
-    checks={
-        'UID':proc.stat().st_uid==os.getuid(),
-        'CWD':release.parent==home/'Aero-VPS/releases',
-        'RUNTIME':exe==Path('/opt/aero-electron-45.8.1/electron'),
-        'FLAG':b'--aero-owner' in args,
-        'PROFILE':os.fsencode('--user-data-dir='+str(profile)) in args,
-        'ASAR':any(a.startswith(os.fsencode(str(home/'Aero-VPS')+'/')) and a.endswith(b'/Aero-linux-x64/resources/app.asar') for a in args),
-        'LOCK':(profile/'SingletonLock').is_symlink() and os.readlink(profile/'SingletonLock').endswith('-'+str(pid))
-    }
-    for name,ok in checks.items():
-        if ok: print('MATCH_'+name)
+    # Chromium can rewrite its process title. The separate profile's
+    # singleton symlink must identify the same PID as the owner marker.
+    lock=profile/'SingletonLock'
     if not (proc.stat().st_uid==os.getuid() and
-            release.parent == home/'Aero-VPS/releases' and
+            release.parent==home/'Aero-VPS/releases' and
             exe==Path('/opt/aero-electron-45.8.1/electron') and
-            b'--aero-owner' in args and
-            os.fsencode('--user-data-dir='+str(profile)) in args):
+            lock.is_symlink() and lock.lstat().st_uid==os.getuid() and
+            os.readlink(lock).endswith('-'+str(pid)) and
+            marker.read_text()==str(pid)):
         sys.exit(1)
     if release==Path.cwd() and (home/'.config/aero-service/enabled').exists(): sys.exit(0)
     signal.pidfd_send_signal(fd,signal.SIGTERM)
