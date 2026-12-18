@@ -30,7 +30,7 @@ async function run() {
   )
 }
 run().catch((err) => {
-  if (err.name === 'TimeoutError')
+  if (err.name === 'TimeoutError' || err.code === 'ABORT_ERR')
     console.error('::error::HTTPS connection timed out.')
   if (
     [
