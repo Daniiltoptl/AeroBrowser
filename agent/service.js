@@ -23,10 +23,13 @@ function clean(data) {
   )
     return
   const textOnly = chat === true
+  const files = require('./files').validateFiles(data.files)
+  if (!files || (!textOnly && files.length)) return
   return {
     goal,
     nonce,
     chat: textOnly,
+    files,
     dialog: dialog.map(({ question, answer }) => ({ question, answer })),
     history: textOnly
       ? []
@@ -41,7 +44,7 @@ function clean(data) {
     context: textOnly
       ? { items: [], snippets: [] }
       : {
-          items: context.items.map(({ id, kind, label }) => ({
+          items: context.items.map(({ id, kind, label, position }) => ({
             id,
             kind,
             label,
@@ -83,18 +86,22 @@ function serve({ directory, answer, host = '0.0.0.0', port = 47822 }) {
         req.headers['content-type'] !== 'application/json'
       )
         return reply(403)
-      if (!['/chat', '/usage'].includes(req.url)) return reply(404)
+      if (!['/chat', '/files', '/usage'].includes(req.url)) return reply(404)
       try {
+        const limit = req.url === '/files' ? 5700000 : 24000
+        if (Number(req.headers['content-length']) > limit) return reply(413)
         let raw = ''
         req.setEncoding('utf8')
         for await (const part of req) {
           raw += part
-          if (raw.length > 24000) return reply(413)
+          if (raw.length > limit) return reply(413)
         }
         if (req.url === '/usage')
           return reply(200, { usage: account(ip).view() })
         const task = clean(JSON.parse(raw))
-        if (!task) return reply(400)
+        if (!task && req.url !== '/files') return reply(400)
+        if (!task || Boolean(task.files.length) !== (req.url === '/files'))
+          return reply(422)
         if (pending.has(ip) || pending.size >= 5) return reply(409)
         const controller = new AbortController()
         const signal = controller.signal
@@ -121,7 +128,7 @@ function serve({ directory, answer, host = '0.0.0.0', port = 47822 }) {
         }
         previous = previous
           .then(execute)
-          .catch(() => reply(503))
+          .catch((err) => reply(err.code === 'ATTACHMENT' ? 422 : 503))
           .finally(() => {
             clearTimeout(timer)
             pending.delete(ip)

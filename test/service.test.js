@@ -96,3 +96,53 @@ test('HTTPS without invitations, private context, peer address, valid actions an
   assert.equal((await post('/chat', task)).status, 429)
   assert.equal(count, 1)
 })
+
+test('only bounded attachments are passed to the web composer', () => {
+  const { validateFiles } = require('../agent/files')
+  const file = { name: 'note.txt', type: 'text/plain', data: 'Пример' }
+  assert.deepEqual(validateFiles([file]), [file])
+  for (const invalid of [
+    { ...file, name: '../test' },
+    { ...file, type: 'application/pdf' },
+    { ...file, data: 'a'.repeat(12001) },
+    { ...file, name: 'note.jpg', type: 'image/jpeg', data: 'AAAA' },
+  ])
+    assert.equal(validateFiles([invalid]), null)
+  assert.equal(validateFiles([file, file, file, file]), null)
+  const { prompt, parse } = require('../agent/protocol')
+  const line = prompt('test', 'nonce', {}, [], [], true, [file])
+    .split('\n')
+    .at(-1)
+  assert.equal(JSON.parse(line).files[0].text, file.data)
+  const text = 'a'.repeat(6800)
+  assert.equal(
+    parse(JSON.stringify({ turn: 'nonce', op: 'done', text }), 'nonce', [])
+      .text,
+    text,
+  )
+})
+test('home search submits only to a configured engine, not to a model-supplied URL', () => {
+  const {
+    homeState,
+    homeContext,
+    homeShortcut,
+    destination,
+  } = require('../agent/home')
+  const home = homeState({
+    engine: 'Google',
+    links: [
+      ['Test', 'https://example.com/'],
+      ['bad', 'file:///secret'],
+    ],
+  })
+  assert.equal(homeContext(home).items.length, 3)
+  assert.equal(
+    destination(home, homeShortcut('Открой Test', home)),
+    'https://example.com/',
+  )
+  home.query = 'https://somewhere.invalid'
+  assert.equal(
+    new URL(destination(home, { op: 'enter', id: 0 })).hostname,
+    'www.google.com',
+  )
+})

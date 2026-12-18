@@ -59,10 +59,17 @@ function pageOperation(request) {
         : 'button'
     const label = clean(
       el.getAttribute('aria-label') ||
+        (el.getAttribute('aria-labelledby') || '')
+          .split(' ')
+          .map((id) => document.getElementById(id)?.innerText)
+          .join(' ')
+          .trim() ||
         el.placeholder ||
         el.labels?.[0]?.innerText ||
         el.innerText ||
-        el.title,
+        el.title ||
+        el.querySelector('img')?.alt ||
+        el.name,
     )
     if (
       !label ||
@@ -86,7 +93,37 @@ function pageOperation(request) {
     const x = (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2
     const y = (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2
     if (!el.contains(document.elementFromPoint(x, y))) return null
-    return { kind, label, x, y }
+    const sensitive =
+      /удал|заказ|купить|оплат|платеж|платёж|отправ|подпис|опублик|разреш|войти|профил|настрой|аккаунт|отмен|подтвер|сохран|выход|скач|передат|перевести|delete|pay|order|buy|submit|post|send|publish|subscribe|sign.?in|logout|account|profile|setting|confirm|accept|save|remove|cancel|download|transfer|checkout|purchase|consent/i
+    const search =
+      el.type === 'search' ||
+      !!el.closest('[role=search]') ||
+      /^(поиск|search|найти|query)($|\s)/i.test(label)
+    const form = el.form
+    const safeForm =
+      !form ||
+      ((form.method || 'get').toLowerCase() === 'get' &&
+        new URL(form.action || location.href).origin === location.origin)
+    const normalButton =
+      /^(показать|открыть|развернуть|далее|назад|ещё|следующ|предыдущ|искать|найти|поиск|фильтр|сортир|next|previous|show|more|filter|search|expand|open|sort)/i.test(
+        label,
+      )
+    const auto =
+      !sensitive.test(
+        [
+          label,
+          el.name,
+          el.id,
+          el.getAttribute('href'),
+          form?.getAttribute('action'),
+        ].join(' '),
+      ) &&
+      safeForm &&
+      (kind === 'field'
+        ? search
+        : kind === 'link' ||
+          (normalButton && (!form || search || el.type === 'button')))
+    return { kind, label, x, y, auto, search }
   }
   if (request.op === 'read') {
     const refs = []
@@ -96,15 +133,32 @@ function pageOperation(request) {
     )) {
       const d = describe(el)
       if (!d) continue
-      items.push({ id: refs.length, kind: d.kind, label: d.label })
+      items.push({
+        id: refs.length,
+        kind: d.kind,
+        label: d.label,
+        auto: d.auto,
+        position: [
+          Math.round((d.x * 100) / innerWidth),
+          Math.round((d.y * 100) / innerHeight),
+        ],
+      })
       refs.push({ el, href: el.href, kind: d.kind, label: d.label })
       if (refs.length === 48) break
     }
     globalThis.aeroRefs = { refs, nonce: request.nonce }
-    const snippets = []
+    const snippets = [
+      'Экран ' +
+        (Math.floor(scrollY / innerHeight) + 1) +
+        ' из ' +
+        Math.max(
+          1,
+          Math.ceil(document.documentElement.scrollHeight / innerHeight),
+        ),
+    ]
     if (request.readText) {
       for (const el of document.querySelectorAll(
-        'h1,h2,h3,p,li,article > header',
+        'h1,h2,h3,h4,p,li,article > header,main th,main td,[role=heading],[role=status]',
       )) {
         if (
           !visible(el) ||
@@ -130,6 +184,7 @@ function pageOperation(request) {
   const d = describe(ref?.el)
   if (
     !d ||
+    (request.auto && !d.auto) ||
     d.kind !== ref.kind ||
     d.label !== ref.label ||
     ref.el.href !== ref.href
@@ -165,10 +220,7 @@ function pageOperation(request) {
       ? { ok: true }
       : { error: 'Поле не приняло текст.' }
   }
-  if (
-    request.op === 'enter' &&
-    (el.type === 'search' || el.closest('[role=search]'))
-  ) {
+  if (request.op === 'enter' && d.search) {
     if (!el.form) return { error: 'Запустите поиск вручную.' }
     el.form.requestSubmit()
     return { ok: true }

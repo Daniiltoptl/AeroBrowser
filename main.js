@@ -461,7 +461,7 @@ app.whenReady().then(() => {
   })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  agent = require('./agent')(() => active, send)
+  agent = require('./agent')(() => active, send, navigate)
   keys(win.webContents)
   win.on('resize', layout)
   win.on('close', () => {

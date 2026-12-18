@@ -28,6 +28,9 @@ function resolve(input, engine) {
     if (safe(url)) return new URL(url).href
   }
   if (/^[a-z][\w+.-]*:/i.test(s)) return null
+  return searchURL(s, engine)
+}
+function searchURL(s, engine) {
   return (
     (Object.hasOwn(engines, engine) ? engines[engine] : engines.Google) +
     encodeURIComponent(s)
@@ -46,4 +49,4 @@ function canSleep(tab, active, minutes, now) {
     now - tab.last >= minutes * 60000,
   )
 }
-module.exports = { safe, resolve, canSleep }
+module.exports = { safe, resolve, searchURL, canSleep }

@@ -22,7 +22,7 @@ function request(route, data, signal, target = endpoint) {
         res.setEncoding('utf8')
         res.on('data', (part) => {
           raw += part
-          if (raw.length > 20000) res.destroy(Error('Invalid response'))
+          if (raw.length > 90000) res.destroy(Error('Invalid response'))
         })
         res.on('error', reject)
         res.on('end', () => {
@@ -34,6 +34,15 @@ function request(route, data, signal, target = endpoint) {
         })
       },
     )
+    const connectTimer = setTimeout(
+      () => req.destroy(Error('Нет связи с Aero Agent. Проверь подключение.')),
+      12000,
+    )
+    req.on('socket', (socket) => {
+      if (!socket.connecting) clearTimeout(connectTimer)
+      else socket.once('secureConnect', () => clearTimeout(connectTimer))
+    })
+    req.on('close', () => clearTimeout(connectTimer))
     req.on('error', reject)
     req.end(JSON.stringify(data))
   })

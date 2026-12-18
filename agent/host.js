@@ -127,7 +127,7 @@ function host(send, owner = null, probe = null) {
     poll = setTimeout(tick, 400)
   }
   async function answer(
-    { goal, nonce, context, history, dialog, chat: textOnly },
+    { goal, nonce, context, history, dialog, chat: textOnly, files = [] },
     signal,
   ) {
     const wc = chat?.webContents
@@ -143,7 +143,14 @@ function host(send, owner = null, probe = null) {
     }
     async function use(op, text) {
       check()
-      const input = { op, text, turn: nonce, origin }
+      const input = {
+        op,
+        text,
+        turn: nonce,
+        origin,
+        uploads:
+          op === 'send' ? files.filter((f) => f.type !== 'text/plain') : [],
+      }
       const result = await wc.executeJavaScriptInIsolatedWorld(414, [
         {
           code:
@@ -151,7 +158,10 @@ function host(send, owner = null, probe = null) {
         },
       ])
       check()
-      if (result?.error) throw Error(result.error)
+      if (result?.error)
+        throw Object.assign(Error(result.error), {
+          code: result.attachment ? 'ATTACHMENT' : undefined,
+        })
       return result
     }
     // Do not navigate away from an unsent draft, even between two steps.
@@ -160,8 +170,8 @@ function host(send, owner = null, probe = null) {
     await use('guard')
     await wc.loadURL(entry)
     let consecutive = 0
-    for (let i = 0; i < 32; i++) {
-      await wait(400)
+    for (let i = 0; i < 64; i++) {
+      await wait(200)
       check()
       const ready = await inspect(wc, 'ready')
       check()
@@ -169,17 +179,20 @@ function host(send, owner = null, probe = null) {
       if (ready?.ok) consecutive++
       else consecutive = 0
       if (consecutive >= 3) break
-      if (i === 31)
+      if (i === 63)
         throw Error(
           ready?.error || 'Не найден пустой чат. Проверьте окно сервера.',
         )
     }
     probe?.state('send')
-    await use('send', prompt(goal, nonce, context, history, dialog, textOnly))
+    await use(
+      'send',
+      prompt(goal, nonce, context, history, dialog, textOnly, files),
+    )
     probe?.state('reply')
     const until = Date.now() + 85000
     while (Date.now() < until) {
-      await wait(600)
+      await wait(320)
       const { line } = await use('read')
       if (line && parse(line, nonce, context.items)) return line
     }

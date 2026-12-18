@@ -809,6 +809,11 @@ document.onclick = (e) => {
 }
 listen((type, data) => {
   switch (type) {
+    case 'agent-home':
+      if (page.url || page.id !== data.tab || panel !== 'agent') break
+      if (data.op === 'wallpaper') $('#scene').click()
+      if (data.op === 'query') $('#search input').value = data.value
+      break
     case 'usage':
       assistantUsage(data)
       break

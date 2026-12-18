@@ -75,6 +75,17 @@ async function run() {
     port: 0,
     host: '127.0.0.1',
     answer: async (q) => {
+      if (q.goal === 'Жди')
+        await new Promise((resolve) => setTimeout(resolve, 1100))
+      if (q.files.length) {
+        assert.equal(q.files[0].data, 'тест')
+        assert.equal(q.files[1].type, 'image/jpeg')
+        return JSON.stringify({
+          turn: q.nonce,
+          op: 'done',
+          text: 'Файлы получены',
+        })
+      }
       const action = q.chat
         ? { op: 'done', text: 'Ответ ' + q.dialog.length }
         : [
@@ -100,8 +111,50 @@ async function run() {
     await c.click('#hide')
     await c.click('#agent-button')
     assert.equal(await c.locator('.answer').count(), 2)
+    await c.fill('#agent-goal', 'Мой черновик')
     await c.click('#agent-new')
+    await c.waitForSelector('#agent-empty')
     assert.equal(await c.locator('.bubble').count(), 0)
+    await c.fill('#agent-goal', 'Жди')
+    await c.click('#agent-go')
+    await c.waitForSelector('#agent-go[aria-label="Остановить"] rect')
+    await c.click('#agent-go')
+    await c.waitForSelector('#agent-status:has-text("Остановлено")')
+    await c.click('#chat-toggle')
+    await c.click('.thread-row button:text("Привет")')
+    await c.waitForSelector('#agent-goal:enabled')
+    assert.equal(await c.inputValue('#agent-goal'), 'Мой черновик')
+    await c.click('#chat-toggle')
+    await c.click('.thread-row button[title="Переименовать"]')
+    await c.fill('.thread-row input', 'Дела')
+    await c.press('.thread-row input', 'Enter')
+    await c.click('#chat-toggle')
+    await c.reload()
+    await c.click('#agent-button')
+    await c.waitForSelector('#chat-title:has-text("Дела")')
+    assert.equal(await c.inputValue('#agent-goal'), 'Мой черновик')
+    await c.click('#agent-new')
+    await c.setInputFiles('#agent-picker', [
+      { name: 'test.txt', mimeType: 'text/plain', buffer: Buffer.from('тест') },
+      {
+        name: 'photo.png',
+        mimeType: 'image/png',
+        buffer: require('node:fs').readFileSync('ui/aero.png'),
+      },
+    ])
+    await c.waitForSelector('.file-chip img')
+    await c.screenshot({ path: join(tmpdir(), 'agent-files.png') })
+    await c.click('#agent-go')
+    await c.waitForSelector('.answer:has-text("Файлы получены")')
+    assert.equal(await c.locator('.file-chip').count(), 0)
+    await c.click('#agent-site')
+    await c.click('#agent-approval')
+    const oldWallpaper = await c.innerText('#scene span')
+    await c.fill('#agent-goal', 'Смени фон')
+    await c.click('#agent-go')
+    await c.waitForSelector('.answer:has-text("Сменил фон")')
+    assert.notEqual(await c.innerText('#scene span'), oldWallpaper)
+    await c.click('#agent-approval')
     await c.click('#hide')
     await c.fill('#address', base + '/demo')
     await c.press('#address', 'Enter')
@@ -137,7 +190,7 @@ async function run() {
       await c.fill('#agent-goal', 'Повтори')
     await c.click('#agent-go')
     await c.waitForSelector('#agent-status:has-text("Ввести")')
-    await c.click('#agent-stop')
+    await c.click('#agent-go[data-running="true"]')
     await c.waitForSelector('#agent-confirm', { state: 'hidden' })
     assert.equal(await field(), '')
     if (!(await c.inputValue('#agent-goal')))
@@ -150,6 +203,11 @@ async function run() {
     await c.click('#agent-confirm')
     await c.waitForSelector('.selected:has-text("Submitted")')
     await c.waitForSelector('.answer:has-text("Готово")')
+    await c.click('#agent-approval')
+    await c.fill('#agent-goal', 'Повтори автоматически')
+    await c.click('#agent-go')
+    await c.waitForSelector('#agent-status:has-text("Нажать")')
+    await c.click('#agent-go')
     await c.fill('#address', base + '/challenge')
     await c.press('#address', 'Enter')
     await c.waitForSelector('.selected[data-kind=globe]')

@@ -7,9 +7,17 @@ const windows = [
   { key: 'hours', period: 5 * hour, capacity: 800 },
   { key: 'week', period: 168 * hour, capacity: 4000 },
 ]
-function cost({ goal, context, history, dialog = [] }) {
+function cost({ goal, context, history, dialog = [], files = [] }) {
   return (
     20 +
+    files.reduce(
+      (n, f) =>
+        n +
+        (f.type === 'text/plain'
+          ? Math.ceil(f.data.length / 180)
+          : 24 + Math.ceil(f.data.length / 140000)),
+      0,
+    ) +
     Math.ceil(
       (goal.length +
         JSON.stringify(context).length +

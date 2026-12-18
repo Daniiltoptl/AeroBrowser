@@ -1351,3 +1351,143 @@ dialog::backdrop {
   text-wrap: balance;
   margin: 0;
 }
+#agent-go rect,
+#agent-go[data-running='true'] path {
+  display: none;
+}
+#agent-go[data-running='true'] rect {
+  display: block;
+  fill: currentColor;
+  stroke: none;
+}
+#agent-actions {
+  justify-content: flex-end;
+}
+#chat-bar,
+.thread-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#chat-bar {
+  position: relative;
+  margin: 3px 2px 3px 0;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+}
+#chat-bar button,
+#chat-bar input {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+#chat-bar svg {
+  width: 16px;
+  height: 16px;
+}
+#chat-toggle,
+.thread-row button:first-child,
+.thread-row input {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+}
+#chat-title,
+.thread-row button:first-child,
+.file-chip span {
+  display: block;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#chat-toggle svg:last-child {
+  margin-left: auto;
+}
+#chat-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+#chat-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 5;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 6px;
+  box-shadow: 0 8px 25px #140d3a19;
+  max-height: 45vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.thread-row {
+  padding: 3px;
+  border-radius: 10px;
+}
+.selected-chat {
+  background: color-mix(in srgb, var(--accent) 23%, transparent);
+}
+.thread-row input {
+  background: var(--mist);
+  border-radius: 8px;
+}
+#agent-files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+#agent-compose #agent-files .file-chip {
+  border-radius: 10px;
+  width: 100%;
+  height: 35px;
+  padding: 4px 8px;
+  background: var(--paper);
+  justify-content: flex-start;
+  font-size: 12px;
+}
+.file-chip img {
+  width: 27px;
+  height: 27px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.file-chip svg {
+  margin-left: auto;
+}
+#file-warning {
+  font-size: 11px;
+  opacity: 0.8;
+  padding: 0 4px 7px;
+}
+#agent-compose #agent-approval {
+  display: flex;
+  width: fit-content;
+  height: 26px;
+  padding: 0 9px;
+  margin: 0 0 7px;
+  border-radius: 10px;
+  background: var(--paper);
+  font-size: 11px;
+}
+#agent-approval::before {
+  content: '';
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+}
+#agent-approval[aria-pressed='true']::before {
+  background: #4bb993;
+  border-color: #4bb993;
+}
+#agent-compose #agent-site {
+  font-size: 11.5px;
+  gap: 4px;
+  padding: 0 7px;
+}
+#agent-site svg {
+  width: 15px;
+}
