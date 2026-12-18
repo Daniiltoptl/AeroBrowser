@@ -29,7 +29,19 @@ async function run() {
     '::notice::Live reply, fresh turn and usage debit verified through the browser client.',
   )
 }
-run().catch(() => {
+run().catch((err) => {
+  if (err.name === 'TimeoutError')
+    console.error('::error::HTTPS connection timed out.')
+  if (
+    [
+      'ECONNREFUSED',
+      'EHOSTUNREACH',
+      'CERT_HAS_EXPIRED',
+      'DEPTH_ZERO_SELF_SIGNED_CERT',
+      'ECONNRESET',
+    ].includes(err.code)
+  )
+    console.error('::error::' + err.code)
   console.error('::error::External chat verification failed.')
   process.exitCode = 1
 })

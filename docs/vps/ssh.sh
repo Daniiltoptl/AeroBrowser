@@ -89,6 +89,16 @@ case ${1:-} in
     esac
     if grep -Fxq AERO_WATCH "$tmp/out"; then echo '::notice::Recovery schedule installed.'; fi
     echo '::notice::Local HTTPS verified.'
+    if getent ahostsv4 "$VPS_HOST" | awk '{print $1}' | grep -Fxq '195.179.231.14'; then
+      echo '::notice::Chat and SSH use the same host.'
+    else
+      echo '::warning::Chat and SSH hosts differ.'
+    fi
+    ;;
+  verify-local)
+    remote python3 - < docs/vps/verify-local.py || fail 'Local chat request failed.'
+    grep -Fxq LIVE_REPLY "$tmp/out" || fail 'No matching reply.'
+    echo '::notice::Signed-in chat and percentage debit verified locally.'
     ;;
   tls)
     remote bash -s < docs/vps/tls.sh || fail 'Certificate preparation failed.'

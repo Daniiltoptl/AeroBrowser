@@ -163,4 +163,14 @@ jobs:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: bash docs/vps/ssh.sh activate
       - name: Verify from outside the VPS
+        id: external
         run: node docs/vps/verify.cjs
+
+      - name: Isolate chat failures from external connectivity
+        if: failure() && steps.external.outcome == 'failure'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: bash docs/vps/ssh.sh verify-local
