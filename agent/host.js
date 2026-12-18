@@ -7,7 +7,7 @@ const { prompt, parse } = require('./protocol')
 const chatOperation = require('./chat')
 const { listen, baseURL } = require('./relay')
 
-function host(send, owner = null) {
+function host(send, owner = null, probe = null) {
   let chat,
     origin,
     relay,
@@ -40,6 +40,7 @@ function host(send, owner = null) {
     watching = false
   }
   function close() {
+    probe?.cancel()
     stopWatching()
     clearTimeout(inviteTimer)
     relay?.close()
@@ -82,6 +83,7 @@ function host(send, owner = null) {
             ? { reason: 'login' }
             : await inspect(wc, 'ready')
         if (!watching || chat?.webContents !== wc) return
+        probe?.state(state?.ok ? 'ready' : state?.reason)
         if (!state?.ok) emptySince = 0
         // A successful sign-in can redirect to the inbox. Retry once, never loop.
         if (
@@ -150,6 +152,7 @@ function host(send, owner = null) {
     }
     // Do not navigate away from an unsent draft, even between two steps.
     check()
+    probe?.state('ready')
     await use('guard')
     await wc.loadURL(entry)
     let consecutive = 0
@@ -167,7 +170,9 @@ function host(send, owner = null) {
           ready?.error || 'Не найден пустой чат. Проверьте окно сервера.',
         )
     }
+    probe?.state('send')
     await use('send', prompt(goal, nonce, context, history))
+    probe?.state('reply')
     const until = Date.now() + 85000
     while (Date.now() < until) {
       await wait(600)
@@ -344,18 +349,25 @@ function host(send, owner = null) {
               result?.error || 'Откройте пустой чат и проверьте поле ввода.',
             )
           if (chat?.webContents !== wc) return
-          const saved = fs.existsSync(file)
-            ? JSON.parse(fs.readFileSync(file, 'utf8'))
-            : {}
+          const saved =
+            !probe && fs.existsSync(file)
+              ? JSON.parse(fs.readFileSync(file, 'utf8'))
+              : {}
           const devices = saved.entry === entry ? saved.devices : {}
           for (const key in devices)
             if (devices[key] < Date.now()) delete devices[key]
           const server = await listen({
             devices,
-            save: (v) =>
-              fs.writeFileSync(file, JSON.stringify({ entry, devices: v }), {
-                mode: 0o600,
-              }),
+            save: probe
+              ? () => {}
+              : (v) =>
+                  fs.writeFileSync(
+                    file,
+                    JSON.stringify({ entry, devices: v }),
+                    {
+                      mode: 0o600,
+                    },
+                  ),
             answer,
           })
           if (chat?.webContents !== wc) {
@@ -363,6 +375,7 @@ function host(send, owner = null) {
             return
           }
           relay = server
+          if (probe) return probe.run(server)
         }
         if (cmd === 'host-start')
           return report(

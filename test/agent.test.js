@@ -65,3 +65,26 @@ test('server accepts only single-use invites; rejects unpaired and revoked devic
   devices[Object.keys(devices)[0]] = 0
   await assert.rejects(post(url, '/step', data, session))
 })
+
+test('the live probe accepts only a fresh exact response to its synthetic task', async (t) => {
+  const { checkReply } = require('../agent/probe')
+  let mode
+  const server = await listen({
+    port: 0,
+    devices: {},
+    save() {},
+    answer: async ({ goal, nonce, context, history }) => {
+      assert.deepEqual(context, { items: [], snippets: [] })
+      assert.deepEqual(history, [])
+      const text = goal.match(/AERO_[0-9a-f]{12}$/)[0]
+      return JSON.stringify({
+        turn: mode === 'stale' ? 'old' : nonce,
+        op: 'done',
+        text: mode === 'wrong' ? 'OK' : text,
+      })
+    },
+  })
+  t.after(() => server.close())
+  for (mode of ['wrong', 'stale', 'correct'])
+    assert.equal(await checkReply(server), mode === 'correct')
+})

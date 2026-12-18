@@ -16,7 +16,10 @@ function chatOperation({ op, text, turn, origin }) {
     challenge ||
     [...document.querySelectorAll('input[type=password]')].some(visible)
   )
-    return { error: 'Откройте чат и завершите вход или проверку вручную.' }
+    return {
+      reason: 'challenge',
+      error: 'Откройте чат и завершите вход или проверку вручную.',
+    }
   const item = '[data-message-item="true"][data-message-role]'
   const isMuse = origin === 'https://muse.ai'
   if (op === 'read') {
@@ -106,7 +109,7 @@ function chatOperation({ op, text, turn, origin }) {
   if (fields.length !== 1) {
     return {
       ok: false,
-      reason: 'login',
+      reason: 'composer',
       error: 'Откройте чат с пустым полем сообщения.',
     }
   }

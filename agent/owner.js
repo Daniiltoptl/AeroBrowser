@@ -31,13 +31,25 @@ module.exports = function openOwner() {
   const send = (type, data) => {
     if (!win.isDestroyed()) win.webContents.send('update', type, data)
   }
-  const relay = host(send, win)
+  const probe =
+    process.env.AERO_OWNER_PROBE === '1'
+      ? require('./probe').probe((status) => {
+          fs.writeFileSync(
+            path.join(app.getPath('userData'), 'probe-status'),
+            status,
+            { mode: 0o600 },
+          )
+          app.quit()
+        })
+      : null
+  const relay = host(send, win, probe)
   const base = 'http://127.0.0.1:47821'
   const entry = 'https://muse.ai/thread/new'
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   ipcMain.on('command', (event, cmd) => {
     if (
+      probe ||
       win.isDestroyed() ||
       event.sender !== win.webContents ||
       event.senderFrame !== win.webContents.mainFrame
