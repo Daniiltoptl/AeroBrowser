@@ -67,7 +67,7 @@ function assistantPanel() {
     <div id="assistant">
       <div id="agent-feed">
         <div id="agent-empty">
-          <i>${icon('spark')}</i>
+          <img src="pilot.svg" width="96" height="96" alt="">
           <strong>Чем помочь?</strong>
           <small>Владелец сервиса видит сообщения. Не отправляй личные данные.</small>
         </div>

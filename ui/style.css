@@ -1183,21 +1183,14 @@ dialog::backdrop {
   transition: none !important;
 }
 
-#agent-button {
-  color: #7855d9;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+#agent-button.current {
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
 }
-.dark #agent-button {
-  color: #d4c4ff;
+#agent-button img {
+  transition: transform 0.18s;
 }
-#agent-button.current,
-#agent-button:hover {
-  background: var(--accent);
-  color: #282238;
-}
-#agent-button svg,
-#agent-empty svg {
-  fill: currentColor;
+#agent-button:hover img {
+  transform: rotate(-8deg);
 }
 #panel:has(#assistant) {
   display: flex;
@@ -1229,19 +1222,19 @@ dialog::backdrop {
   font-size: 21px;
   letter-spacing: -0.6px;
 }
-#agent-empty i {
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  color: white;
-  border-radius: 19px;
-  background: linear-gradient(145deg, #b288fc, #6054dd);
-  box-shadow: 0 8px 26px #7962e339;
+.bubble.answer {
+  padding-left: 37px;
+  position: relative;
+  min-height: 30px;
 }
-#agent-empty svg {
-  width: 31px;
-  height: 31px;
+.bubble.answer::before {
+  content: '';
+  background: url(pilot.svg) center / contain no-repeat;
+  width: 29px;
+  height: 29px;
+  position: absolute;
+  left: 0;
+  top: -2px;
 }
 .bubble,
 #agent-status {
