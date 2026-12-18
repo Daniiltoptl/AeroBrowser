@@ -40,6 +40,15 @@ case ${1:-} in
     remote bash -s < docs/vps/check.sh || fail 'Remote account, OS, architecture or free space check failed.'
     grep -Fxq AERO_OK "$tmp/out" || fail 'The expected remote check did not run.'
     echo 'Verified SSH, non-root account, Ubuntu x64 and available disk space.'
+    if grep -Fxq AERO_LISTENING "$tmp/out"; then
+      echo '::notice::Local relay answered the read-only check. Model replies have not been tested.'
+    elif grep -Fxq AERO_WAITING "$tmp/out"; then
+      echo '::notice::Owner window is running. The local relay is not responding.'
+    elif grep -Fxq AERO_UNEXPECTED "$tmp/out"; then
+      echo '::warning::Unexpected response on the local relay port.'
+    else
+      echo '::notice::No live owner window signal.'
+    fi
     for item in desktop libraries; do
       if grep -Fxq "missing-$item" "$tmp/out"; then
         echo "::warning::Missing optional host prerequisites for $item. See docs/vps."
