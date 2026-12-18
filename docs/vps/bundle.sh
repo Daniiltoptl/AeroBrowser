@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
-# Package a Linux x64 build. Do not include a chat profile, SSH keys or local configs.
+# Send the app and launchers. The host reuses a verified Electron release.
 set -euo pipefail
 install -m 755 docs/vps/{start,desktop,session}.sh dist/
-tar -C dist -czf aero-vps.tar.gz Aero-linux-x64 start.sh desktop.sh session.sh
+cd dist
+version=$(cat Aero-linux-x64/version)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+ELECTRON_CHECKSUMS="${ELECTRON_CHECKSUMS:-$PWD/../node_modules/electron/checksums.json}" node -e 'const file="electron-v"+process.argv[1]+"-linux-x64.zip"
+const hash=require(process.env.ELECTRON_CHECKSUMS)[file]
+if (!hash) process.exit(1)
+console.log(hash)' "$version" > runtime.sha256
+sha256sum Aero-linux-x64/Aero > executable.sha256
+tar --mtime=@0 --owner=0 --group=0 -czf ../aero-vps.tar.gz Aero-linux-x64/resources/app.asar Aero-linux-x64/version \
+  runtime.sha256 executable.sha256 start.sh desktop.sh session.sh

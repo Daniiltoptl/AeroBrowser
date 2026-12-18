@@ -48,7 +48,7 @@ case ${1:-} in
     ;;
   deploy)
     digest=$(sha256sum aero-vps.tar.gz | cut -d ' ' -f 1)
-    revision=$(cat docs/vps/revision)
+    revision=$(head -n1 docs/vps/revision)
     [[ $revision =~ ^[0-9a-f]{40}$ && $digest =~ ^[0-9a-f]{64}$ ]] || fail 'Invalid release metadata.'
     script=$(python3 -c 'import shlex, sys; print(shlex.quote(sys.stdin.read()))' < docs/vps/install.sh)
     rc=0
@@ -58,6 +58,11 @@ case ${1:-} in
       41) fail 'The VPS blocked the Chromium sandbox. A local administrator must configure it.' ;;
       42) fail 'Missing Linux shared libraries. See docs/vps.' ;;
       43) fail 'Browser startup test failed. The active build was left unchanged.' ;;
+      44) fail 'Unable to download the official Electron runtime over HTTPS.' ;;
+      45) fail 'Electron runtime failed checksum verification.' ;;
+      46) fail 'Install unzip on the host before trying again.' ;;
+      47) fail 'Permission denied when starting the application.' ;;
+      48) fail 'Insufficient memory to launch the browser.' ;;
       *) fail 'The upload or release installation failed.' ;;
     esac
     echo 'Verified archive and browser startup. The new release is ready in ~/Aero-VPS/current.'

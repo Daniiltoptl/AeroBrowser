@@ -45,7 +45,7 @@ jobs:
           fetch-depth: 0
       - name: Select a pinned revision from main history
         run: |
-          revision=$(cat docs/vps/revision)
+          revision=$(head -n1 docs/vps/revision)
           [[ $revision =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$revision" HEAD
           mkdir source
@@ -63,7 +63,7 @@ jobs:
       - name: Include desktop launchers
         run: |
           mv source/dist dist
-          bash docs/vps/bundle.sh
+          ELECTRON_CHECKSUMS="$PWD/source/node_modules/electron/checksums.json" bash docs/vps/bundle.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: aero-vps
