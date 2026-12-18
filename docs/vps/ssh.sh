@@ -66,6 +66,30 @@ case ${1:-} in
     esac
     echo 'Owner window loaded. The web service chooses the model.'
     ;;
+  probe)
+    revision=$(head -n1 docs/vps/revision)
+    [[ $revision =~ ^[0-9a-f]{40}$ ]] || fail 'Invalid release metadata.'
+    rc=0
+    remote bash -s -- "$revision" < docs/vps/probe.sh || rc=$?
+    case $rc in
+      0) grep -Fxq AERO_VERIFIED "$tmp/out" || fail 'Missing fresh reply confirmation.' ;;
+      51) fail 'Private desktop is unavailable.' ;;
+      55) fail 'Owner profile locked. Close the owner window first.' ;;
+      60) fail 'Install the pinned owner build first.' ;;
+      61) fail 'Owner check exited without a result.' ;;
+      62) fail 'Chat page did not finish loading.' ;;
+      63) fail 'Manual sign-in or verification required.' ;;
+      64) fail 'Skipped to protect unsent input.' ;;
+      65) fail 'Message composer unavailable.' ;;
+      66) fail 'The chat did not open a fresh conversation.' ;;
+      67) fail 'Local pairing or fresh conversation check failed.' ;;
+      68) fail 'The composer could not send the test.' ;;
+      69) fail 'No valid action received after pressing Send.' ;;
+      70) fail 'Response did not match the challenge.' ;;
+      *) fail 'Owner check could not run.' ;;
+    esac
+    echo '::notice::Verified pairing, test step, fresh turn ID and exact live chat reply.'
+    ;;
   deploy)
     digest=$(sha256sum aero-vps.tar.gz | cut -d ' ' -f 1)
     revision=$(head -n1 docs/vps/revision)
