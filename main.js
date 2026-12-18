@@ -440,6 +440,10 @@ function onDownload(_, item) {
 }
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
+  if (process.argv.includes('--aero-owner')) {
+    win = require('./agent/owner')()
+    return
+  }
   const sites = session.fromPartition('persist:sites')
   sites.setPermissionRequestHandler((_, __, cb) => cb(false))
   sites.setPermissionCheckHandler(() => false)

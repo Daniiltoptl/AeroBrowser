@@ -100,7 +100,7 @@ function assistantPanel() {
   $('.agent-intro i').innerHTML = icon('spark')
   const url = $('#chat-url')
   const goal = $('#agent-goal')
-  url.value = localStorage.getItem('agentChat') || ''
+  url.value = localStorage.getItem('agentChat') || 'https://muse.ai/thread/new'
   displayServer()
   $('#host-base').value =
     localStorage.getItem('hostBase') || 'http://127.0.0.1:47821'

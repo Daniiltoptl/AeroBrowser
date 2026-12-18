@@ -46,6 +46,16 @@ case ${1:-} in
       fi
     done
     ;;
+  owner)
+    rc=0
+    remote bash -s < docs/vps/open-owner.sh || rc=$?
+    case $rc in
+      0) grep -Fxq AERO_WINDOW "$tmp/out" || fail 'Window signal missing.' ;;
+      51) fail 'Start the private desktop first.' ;;
+      *) fail 'The owner window did not confirm loading. Check the private desktop.' ;;
+    esac
+    echo 'Owner window loaded. Only the owner can verify the account and model.'
+    ;;
   deploy)
     digest=$(sha256sum aero-vps.tar.gz | cut -d ' ' -f 1)
     revision=$(head -n1 docs/vps/revision)

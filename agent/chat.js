@@ -17,13 +17,26 @@ function chatOperation({ op, text, turn, origin }) {
     [...document.querySelectorAll('input[type=password]')].some(visible)
   )
     return { error: 'Откройте чат и завершите вход или проверку вручную.' }
+  const item = '[data-message-item="true"][data-message-role]'
+  const isMuse = origin === 'https://muse.ai'
   if (op === 'read') {
+    if (document.querySelector('[data-testid="hatch-inline-approval-card"]'))
+      return { error: 'Чат запросил разрешение. Проверьте окно владельца.' }
+    if (
+      [
+        ...document.querySelectorAll(
+          '[data-hatch-composer-action="stop"] button,button[aria-label="Stop"],button[aria-label="Stop task"]',
+        ),
+      ].some(visible)
+    )
+      return { line: '' }
     // Match only a newly generated single JSON object, never a previously displayed answer.
     const replies = [
       ...document.querySelectorAll(
-        '[data-message-author-role="assistant"],[data-role="assistant"],.assistant-message',
+        '[data-message-item="true"][data-message-role="assistant"],[data-message-author-role="assistant"],[data-role="assistant"],.assistant-message',
       ),
     ]
+    if (isMuse && !replies.length) return { line: '' }
     const output = (replies.at(-1) || document.body).innerText.slice(-12000)
     const lines = output.split('\n').reverse()
     const line = lines.find(
@@ -37,32 +50,11 @@ function chatOperation({ op, text, turn, origin }) {
   }
   if (
     document.querySelector(
-      '[data-message-author-role],[data-role="assistant"],.assistant-message',
+      item +
+        ', [data-message-author-role],[data-role="assistant"],.assistant-message',
     )
   )
-    return { error: 'Нужен пустой чат без предыдущих сообщений.' }
-  const models = [
-    ...document.querySelectorAll(
-      'select,button,[role=combobox],[role=radio][aria-checked=true],header,[data-model]',
-    ),
-  ]
-  if (
-    !models.some(
-      (el) =>
-        visible(el) &&
-        /(?:muse[\s-]*)?ember[\s-]*1[.]1\b(?!\.\d)/i.test(
-          el.tagName === 'SELECT'
-            ? el.selectedOptions[0]?.textContent
-            : [el.innerText, el.ariaLabel, el.dataset.model].join(' '),
-        ),
-    )
-  )
-    return op === 'ready'
-      ? { ok: false }
-      : {
-          error:
-            'В окне чата выберите Muse Ember 1.1. Aero не видит название модели в переключателе.',
-        }
+    return { error: 'Откройте новый чат без предыдущих сообщений.' }
   const editors = [
     ...document.querySelectorAll('textarea,[contenteditable=true]'),
   ].filter(
@@ -72,12 +64,74 @@ function chatOperation({ op, text, turn, origin }) {
       !el.disabled &&
       !el.closest('form:has(input[type=password])'),
   )
-  if (op === 'ready')
-    return {
-      ok:
-        editors.length === 1 &&
-        !(editors[0].value ?? editors[0].innerText).trim(),
+  const preferred = editors.filter((el) =>
+    el.matches(
+      '[aria-label="Message" i],[placeholder="Message" i],[aria-label="Сообщение" i]',
+    ),
+  )
+  if (preferred.length === 1 && isMuse)
+    editors.splice(0, editors.length, preferred[0])
+  if (op === 'ready' || op === 'prepare') {
+    if (editors.length !== 1) return { ok: false, reason: 'login' }
+    if ((editors[0].value ?? editors[0].innerText).trim())
+      return { ok: false, reason: 'draft' }
+  }
+  const exactModel = /(?:^|\s)(?:muse[\s-]*)?ember[\s-]*1[.]1(?:$|\s|[·,])/i
+  const models = [
+    ...document.querySelectorAll(
+      'select,button,[role=combobox],[role=radio][aria-checked=true],[data-model]',
+    ),
+  ].filter(
+    (el) =>
+      visible(el) &&
+      !el.closest(
+        '[role=listbox],[role=menu],[role=option],[aria-selected=false],[aria-checked=false]',
+      ),
+  )
+  const matches = (el) =>
+    exactModel.test(
+      el.tagName === 'SELECT'
+        ? el.selectedOptions[0]?.textContent?.trim() || ''
+        : [el.innerText, el.ariaLabel, el.dataset.model]
+            .filter(Boolean)
+            .join(' ')
+            .trim(),
+    )
+  if (!models.some(matches)) {
+    // Only change a labelled model select on the configured chat. No arbitrary clicks.
+    if (op === 'prepare' && (isMuse || location.hostname === '127.0.0.1')) {
+      const options = models
+        .filter(
+          (el) =>
+            el.tagName === 'SELECT' &&
+            !el.disabled &&
+            !el.multiple &&
+            /model|модел/i.test(
+              [el.ariaLabel, el.name, el.id, el.labels?.[0]?.innerText].join(
+                ' ',
+              ),
+            ),
+        )
+        .flatMap((el) =>
+          [...el.options].filter(
+            (opt) =>
+              !opt.disabled &&
+              /^(muse[\s-]+)?ember[\s-]+1[.]1$/i.test(opt.textContent.trim()),
+          ),
+        )
+      if (options.length === 1) {
+        const select = options[0].closest('select')
+        select.selectedIndex = options[0].index
+        for (const type of ['input', 'change'])
+          select.dispatchEvent(new Event(type, { bubbles: true }))
+        return { ok: false, reason: 'selecting' }
+      }
     }
+    return op === 'send'
+      ? { error: 'В окне чата выберите Muse Ember 1.1.' }
+      : { ok: false, reason: 'model' }
+  }
+  if (op === 'ready' || op === 'prepare') return { ok: true }
   if (editors.length !== 1)
     return {
       error:

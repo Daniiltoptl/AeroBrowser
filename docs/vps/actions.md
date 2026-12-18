@@ -2,7 +2,7 @@
 
 [Открыть Aero VPS](../../.github/workflows/aero-vps.yml) · [История запусков](https://github.com/Daniiltoptl/AeroBrowser/actions/workflows/aero-vps.yml)
 
-В GitHub откройте **Actions → Aero VPS → Run workflow** и выберите `main`. По умолчанию выполняется только проверка SSH и системных требований. Для установки включите **Install the approved build after SSH verification**. Обновление файла [revision](revision) в `main` также автоматически запускает установку. В первую строку записывается полный SHA проверенного коммита из истории `main`.
+В GitHub откройте **Actions → Aero VPS → Run workflow** и выберите `main`. По умолчанию выполняется только проверка SSH и системных требований. **Open Aero Agent in the existing private desktop** откроет окно входа в уже запущенном сеансе TigerVNC на дисплее 17. Сигнал загрузки окна не подтверждает вход в аккаунт. Для установки включите **Install the approved build after SSH verification**. Обновление файла [revision](revision) в `main` также автоматически запускает установку. В первую строку записывается полный SHA проверенного коммита из истории `main`.
 
 Проверка требует Ubuntu x86_64, отдельную учётную запись `aero` без прав администратора и как минимум 768 МиБ свободного места. Секреты репозитория используются только в шагах SSH.
 

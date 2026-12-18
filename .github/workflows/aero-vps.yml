@@ -2,6 +2,10 @@ name: Aero VPS
 on:
   workflow_dispatch:
     inputs:
+      open_owner:
+        description: Open Aero Agent in the existing private desktop
+        type: boolean
+        default: false
       deploy:
         description: Install the approved build after SSH verification
         type: boolean
@@ -32,6 +36,14 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: bash docs/vps/ssh.sh check
+      - name: Open owner window
+        if: inputs.open_owner && !inputs.deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: bash docs/vps/ssh.sh owner
 
   build:
     needs: check
@@ -90,3 +102,11 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: bash docs/vps/ssh.sh deploy
+      - name: Open owner window
+        if: inputs.open_owner
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: bash docs/vps/ssh.sh owner

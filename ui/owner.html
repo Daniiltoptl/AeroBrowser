@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Aero Agent</title>
+    <link rel="stylesheet" href="owner.css" />
+    <script defer src="owner.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="aero.png" width="40" height="40" alt="" />
+      <div class="name">
+        <strong>Aero Agent</strong><small id="origin">Вход владельца</small>
+      </div>
+      <div class="status">
+        <strong id="state">Muse Ember 1.1</strong
+        ><small id="message" role="status">Открываю страницу входа…</small>
+      </div>
+      <button id="reset">Новый чат</button>
+      <button id="invite" class="accent" disabled>Приглашение</button>
+      <button id="stop" hidden>Отозвать доступ</button>
+    </header>
+    <div id="result" hidden>
+      <label for="link">Только для своего устройства через SSH · 10 минут</label
+      ><input id="link" readonly /><button id="hide">Скрыть</button>
+    </div>
+  </body>
+</html>
