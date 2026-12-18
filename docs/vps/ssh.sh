@@ -95,6 +95,18 @@ case ${1:-} in
       echo '::warning::Chat and SSH hosts differ.'
     fi
     ;;
+  verify-files)
+    card=$(base64 -w0 docs/vps/test-card.jpg)
+    rc=0
+    remote python3 - "$card" < docs/vps/verify-local.py || rc=$?
+    case $rc in
+      0) grep -Fxq LIVE_REPLY "$tmp/out" || fail 'No matching attachment reply.' ;;
+      42) fail 'The web composer did not accept the image.' ;;
+      43) fail 'The answer did not match both files.' ;;
+      *) fail 'The attachment check failed.' ;;
+    esac
+    echo '::notice::Real chat read the test image and the text file together.'
+    ;;
   verify-local)
     remote python3 - < docs/vps/verify-local.py || fail 'Local chat request failed.'
     grep -Fxq LIVE_REPLY "$tmp/out" || fail 'No matching reply.'

@@ -2,6 +2,10 @@ name: Aero VPS
 on:
   workflow_dispatch:
     inputs:
+      verify_files:
+        description: Verify one synthetic image and text attachment
+        type: boolean
+        default: false
       activate:
         description: Start the public HTTPS chat and verify one fresh reply
         type: boolean
@@ -162,6 +166,14 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: bash docs/vps/ssh.sh activate
+      - name: Verify image and text attachments
+        if: inputs.verify_files
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: bash docs/vps/ssh.sh verify-files
       - name: Verify from outside the VPS
         id: external
         run: node docs/vps/verify.cjs
