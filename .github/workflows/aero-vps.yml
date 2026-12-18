@@ -2,6 +2,10 @@ name: Aero VPS
 on:
   workflow_dispatch:
     inputs:
+      prepare_tls:
+        description: Prepare the public TLS certificate for Aero clients
+        type: boolean
+        default: false
       live_test:
         description: Send one synthetic prompt to the signed-in web chat and verify its reply
         type: boolean
@@ -47,6 +51,14 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: bash docs/vps/ssh.sh check
+      - name: Prepare TLS
+        if: inputs.prepare_tls
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: bash docs/vps/ssh.sh tls
       - name: Verify one live reply on the installed build
         if: inputs.live_test && !inputs.deploy
         env:

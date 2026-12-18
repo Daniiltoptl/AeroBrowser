@@ -66,6 +66,19 @@ case ${1:-} in
     esac
     echo 'Owner window loaded. The web service chooses the model.'
     ;;
+  tls)
+    remote bash -s < docs/vps/tls.sh || fail 'Certificate preparation failed.'
+    head -n1 "$tmp/out" | base64 -d | openssl x509 -inform DER -out "$tmp/cert"
+    echo "::notice::AERO_CERT_$(openssl x509 -in "$tmp/cert" -outform DER | base64 -w0)"
+    for item in USER_MANAGER LINGER CRON; do
+      if grep -Fxq "$item" "$tmp/out"; then echo "::notice::$item available."; fi
+    done
+    if getent ahostsv4 mine-hub.fun | awk '{print $1}' | grep -Fxq "$VPS_HOST"; then
+      echo '::notice::Domain points to host.'
+    else
+      echo '::notice::Use a dedicated endpoint.'
+    fi
+    ;;
   probe)
     revision=$(head -n1 docs/vps/revision)
     [[ $revision =~ ^[0-9a-f]{40}$ ]] || fail 'Invalid release metadata.'
