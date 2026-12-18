@@ -27,7 +27,7 @@ ulimit -c 0
 "$app" --user-data-dir="$stage/profile" --ozone-platform=headless --disable-gpu \
   >"$stage/app.log" 2>&1 </dev/null &
 pid=$!
-for i in {1..10}; do
+for _ in {1..10}; do
   sleep 1
   kill -0 "$pid" 2>/dev/null || break
   if grep -aqF 'greeted-v3' "$stage/profile/Local Storage/leveldb/"* 2>/dev/null; then break; fi
