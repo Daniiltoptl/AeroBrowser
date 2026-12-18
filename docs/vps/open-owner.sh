@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Only a detached owner instance from this launcher can be restarted.
+# Never interrupt a running chat or stop the process that owns the VNC session.
 set -euo pipefail
 umask 077
 [[ $(id -un) == aero && $(id -u) != 0 ]]
@@ -16,24 +16,10 @@ ready(){
 }
 if ready; then
   if [[ ${1:-} != restart ]]; then echo AERO_WINDOW; exit 0; fi
-  # Avoid interrupting active clients. Never stop VNC, the main browser or a different process.
-  if curl -q --noproxy '*' -s --max-time 3 -o /dev/null http://127.0.0.1:47821/step; then exit 53; fi
-  pid=$(cat "$signal")
-  [[ $pid =~ ^[1-9][0-9]*$ ]] || exit 54
-  # Check the exact four arguments of our detached, verified Electron command.
-  # Ubuntu may not expose /proc/PID/exe across AppArmor profiles.
-  mapfile -d '' -t args < "/proc/$pid/cmdline" || exit 54
-  [[ ${#args[@]} == 4 && ${args[2]} == --aero-owner ]] || exit 54
-  [[ ${args[3]} == "--user-data-dir=$HOME/.config/aero-owner" ]] || exit 54
-  [[ ${args[1]} == "$HOME/Aero-VPS/current/Aero-linux-x64/resources/app.asar" ]] || exit 56
-  runtime="/opt/aero-electron-$(cat Aero-linux-x64/version)/electron"
-  [[ ${args[0]} == "$runtime" ]] || exit 57
-  read -r expected _ < executable.sha256
-  printf '%s  %s\n' "$expected" "$runtime" | sha256sum -c --status || exit 57
-  [[ $(cat "$signal") == "$pid" ]] || exit 54
-  kill -TERM "$pid"
-  for _ in {1..15}; do
-    if ! kill -0 "$pid" 2>/dev/null || [[ ! -f $signal ]]; then break; fi
+  # The owner closes their old window after saving drafts. Allow time for
+  # Electron to release its profile lock before launching the current build.
+  for _ in {1..80}; do
+    if ! ready; then sleep 2; break; fi
     sleep 1
   done
   if ready; then exit 55; fi

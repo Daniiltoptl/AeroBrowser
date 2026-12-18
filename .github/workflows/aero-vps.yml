@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
       restart_owner:
-        description: Restart the detached owner window only when the relay is offline
+        description: Wait for the owner to close the old window, then open the current build
         type: boolean
         default: false
       deploy:
@@ -28,7 +28,7 @@ jobs:
   check:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
