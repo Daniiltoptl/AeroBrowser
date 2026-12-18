@@ -1,0 +1,71 @@
+name: Publish Aero 0.3.0
+on:
+  push:
+    branches: [release/v0.3.0]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:trixie-slim
+    timeout-minutes: 15
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git nsis xz-utils
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v0.3.0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aero-x64
+          path: |
+            dist/Aero.exe
+            dist/AeroSetup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+  publish:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Aero-x64
+      - name: Publish Windows binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'NOTES'
+          ## Aero для Windows x64
+
+          Выберите один файл в разделе Assets.
+
+          - **AeroSetup.exe** — установка для текущего пользователя с выбором ярлыка на рабочем столе.
+          - **Aero.exe** — запуск без установки. Профиль сохраняется на компьютере.
+
+          В этой версии Aero заново рисует рукописное hello при первом запуске. Воспроизвести заставку ещё раз можно в разделе «Вид».
+
+          **Aero Agent** открывается кнопкой со звездой. Введите задачу с клавиатуры или продиктуйте её в Windows. Агент может прокручивать страницу и запрашивает подтверждение на клик, ввод или поиск. CAPTCHA проходит пользователь.
+
+          **Агент экспериментальный и требует настройки.** Сервер не подключён. [Инструкция для VPS](https://github.com/Daniiltoptl/AeroBrowser/blob/v0.3.0/docs/vps/README.md) описывает вход владельца через веб-чат и приглашения для устройств. Задачу и подписи элементов получают владелец сервера и чат. Обмен проверен с тестовой страницей. Доступ к реальной Muse Ember 1.1 и совместимость с её веб-интерфейсом пока не подтверждены.
+
+          Ранняя сборка без цифровой подписи и автоматических обновлений. Запуск и голосовой ввод на Windows пока не проверены.
+
+          ### SHA-256
+
+          ```
+          NOTES
+          sha256sum Aero.exe AeroSetup.exe >> notes.md
+          echo '```' >> notes.md
+          gh release create v0.3.0 --verify-tag --title 'Aero 0.3.0 для Windows x64' --notes-file notes.md Aero.exe AeroSetup.exe
