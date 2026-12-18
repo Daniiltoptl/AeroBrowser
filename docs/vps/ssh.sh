@@ -69,7 +69,7 @@ case ${1:-} in
   tls)
     remote bash -s < docs/vps/tls.sh || fail 'Certificate preparation failed.'
     head -n1 "$tmp/out" | base64 -d | openssl x509 -inform DER -out "$tmp/cert"
-    echo "::notice::AERO_CERT_$(openssl x509 -in "$tmp/cert" -outform DER | base64 -w0)"
+    echo "::notice::AERO_CERT_$(openssl x509 -in "$tmp/cert" -outform DER | xxd -p -c 4096)"
     for item in USER_MANAGER LINGER CRON; do
       if grep -Fxq "$item" "$tmp/out"; then echo "::notice::$item available."; fi
     done
