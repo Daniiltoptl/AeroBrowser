@@ -49,7 +49,7 @@ app="$base/$release/Aero-linux-x64/Aero"
 # A first run in a disposable profile writes a greeting flag after the shell loads.
 # Never touch the owner's active chat session or disable the Chromium sandbox.
 ulimit -c 0
-"$app" --user-data-dir="$stage/profile" --ozone-platform=headless --disable-gpu \
+"$base/$release/start.sh" --ozone-platform=headless --user-data-dir="$stage/profile" --disable-gpu \
   >"$stage/app.log" 2>&1 </dev/null &
 pid=$!
 for _ in {1..20}; do
