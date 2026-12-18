@@ -29,6 +29,7 @@ module.exports = function openOwner() {
     win.focus()
   })
   const send = (type, data) => {
+    if (type === 'host' && process.env.AERO_PUBLIC === '1') data.service = true
     if (!win.isDestroyed()) win.webContents.send('update', type, data)
   }
   const probe =

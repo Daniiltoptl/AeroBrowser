@@ -8,6 +8,7 @@ const chatOperation = require('./chat')
 const { listen, baseURL } = require('./relay')
 
 function host(send, owner = null, probe = null) {
+  const service = owner && !probe && process.env.AERO_PUBLIC === '1'
   let chat,
     origin,
     relay,
@@ -125,7 +126,10 @@ function host(send, owner = null, probe = null) {
     }
     poll = setTimeout(tick, 400)
   }
-  async function answer({ goal, nonce, context, history }, signal) {
+  async function answer(
+    { goal, nonce, context, history, dialog, chat: textOnly },
+    signal,
+  ) {
     const wc = chat?.webContents
     function check() {
       if (
@@ -171,7 +175,7 @@ function host(send, owner = null, probe = null) {
         )
     }
     probe?.state('send')
-    await use('send', prompt(goal, nonce, context, history))
+    await use('send', prompt(goal, nonce, context, history, dialog, textOnly))
     probe?.state('reply')
     const until = Date.now() + 85000
     while (Date.now() < until) {
@@ -182,6 +186,8 @@ function host(send, owner = null, probe = null) {
     throw Error('Нет подходящего ответа. Проверьте окно чата на сервере.')
   }
   async function handle(cmd, data) {
+    if (service && ['host-invite', 'host-hide', 'host-revoke'].includes(cmd))
+      return
     if (cmd === 'host-hide' && owner)
       return report('Доступ только по приглашению.')
     if (cmd === 'host-reset' && owner && chat) {
@@ -349,6 +355,19 @@ function host(send, owner = null, probe = null) {
               result?.error || 'Откройте пустой чат и проверьте поле ввода.',
             )
           if (chat?.webContents !== wc) return
+          if (service) {
+            const server = await require('./service').serve({
+              directory: path.join(
+                app.getPath('home'),
+                '.config',
+                'aero-service',
+              ),
+              answer,
+            })
+            if (chat?.webContents !== wc) return server.close()
+            relay = server
+            return report('Готов к работе.', { service: true })
+          }
           const saved =
             !probe && fs.existsSync(file)
               ? JSON.parse(fs.readFileSync(file, 'utf8'))

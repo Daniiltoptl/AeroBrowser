@@ -66,6 +66,24 @@ case ${1:-} in
     esac
     echo 'Owner window loaded. The web service chooses the model.'
     ;;
+  activate)
+    revision=$(head -n1 docs/vps/revision)
+    [[ $revision =~ ^[0-9a-f]{40}$ ]] || fail 'Invalid release metadata.'
+    script=$(python3 -c 'import shlex, sys; print(shlex.quote(sys.stdin.read()))' < docs/vps/activate.sh)
+    base64 -d docs/vps/exempt.enc >"$tmp/config"
+    rc=0
+    remote "bash -c $script -- $revision" <"$tmp/config" || rc=$?
+    case $rc in
+      0) grep -Fxq AERO_ONLINE "$tmp/out" || fail 'Startup did not finish.' ;;
+      55) fail 'Owner profile busy. Close the previous owner window.' ;;
+      60) fail 'Install the approved revision first.' ;;
+      71) fail 'Service settings unavailable.' ;;
+      72) fail 'The private desktop is not ready to answer.' ;;
+      *) fail 'Could not activate the chat.' ;;
+    esac
+    if grep -Fxq AERO_WATCH "$tmp/out"; then echo '::notice::Recovery schedule installed.'; fi
+    echo '::notice::Local HTTPS verified.'
+    ;;
   tls)
     remote bash -s < docs/vps/tls.sh || fail 'Certificate preparation failed.'
     head -n1 "$tmp/out" | base64 -d | openssl x509 -inform DER -out "$tmp/cert"

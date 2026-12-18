@@ -15,10 +15,13 @@ window.aero.listen((type, data) => {
   }
   if (type !== 'host') return
   el('state').textContent = data.online
-    ? 'Веб-чат · Локальный сервер включён'
+    ? data.service
+      ? 'Aero Agent · Онлайн'
+      : 'Веб-чат · Локальный сервер включён'
     : 'Веб-чат · Подключение'
   el('message').textContent = data.message
-  el('stop').hidden = !data.online
+  el('invite').hidden = !!data.service
+  el('stop').hidden = !!data.service || !data.online
   el('invite').disabled = !data.online
   el('result').hidden = !data.invite
   el('link').value = data.invite || ''

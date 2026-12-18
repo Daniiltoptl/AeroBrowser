@@ -313,7 +313,7 @@ function navigate(tab, url) {
 function command(cmd, v) {
   const wc = contents(active)
   const h = wc?.navigationHistory
-  if (cmd.startsWith('agent-') || cmd.startsWith('host-')) {
+  if (cmd.startsWith('agent-')) {
     if (panel === 'agent' || cmd === 'agent-stop') agent.handle(cmd, v)
     return
   }
@@ -478,7 +478,7 @@ app.whenReady().then(() => {
       command(cmd, v)
   })
   create()
-  win.loadFile('ui/index.html')
+  win.loadFile(path.join(__dirname, 'ui/index.html'))
   setInterval(sleep, 30000).unref()
 })
 app.on('window-all-closed', () => app.quit())

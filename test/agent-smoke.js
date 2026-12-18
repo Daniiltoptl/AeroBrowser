@@ -5,32 +5,16 @@ const { tmpdir } = require('node:os')
 const http = require('node:http')
 const assert = require('node:assert/strict')
 
-const chatPage = String.raw`<!doctype html><title>Test chat</title>
-<textarea placeholder="Message"></textarea>
-<button onclick="respond()">Send</button>
-<script>
-function respond(){
-  const el=document.querySelector('textarea')
-  const q=JSON.parse(el.value.split('\n').at(-1))
-  const reply=document.createElement('p')
-  reply.className='assistant-message'
-  const action=[{op:'type',id:0,text:'Hello Aero'},{op:'click',id:1},{op:'done',text:'Готово'}][q.history.length]
-  reply.textContent=JSON.stringify({turn:q.turn,...action})
-  document.body.append(reply)
-  el.value=''
-}
-</script>`
+const { serve } = require('../agent/service')
+const { execFileSync } = require('node:child_process')
+const { writeFileSync, rmSync } = require('node:fs')
+const directory = mkdtempSync(join(tmpdir(), 'aero-service-'))
+let service
 const sitePage =
   '<title>Demo</title><input type="search" placeholder="Query"><button onclick="document.title=\'Submitted\'">Apply</button>'
 const server = http.createServer((req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8')
-  res.end(
-    req.url === '/chat'
-      ? chatPage
-      : req.url === '/challenge'
-        ? '<div>CAPTCHA</div>'
-        : sitePage,
-  )
+  res.end(req.url === '/challenge' ? '<div>CAPTCHA</div>' : sitePage)
 })
 async function launch() {
   const dir = mkdtempSync(join(tmpdir(), 'aero-agent-test-'))
@@ -39,8 +23,13 @@ async function launch() {
       '--user-data-dir=' + dir,
       '--ozone-platform=headless',
       '--disable-gpu',
-      '.',
+      'test/client-fixture.js',
     ],
+    env: {
+      ...process.env,
+      TEST_PORT: String(service.port),
+      TEST_CERT: join(directory, 'tls.pem'),
+    },
     chromiumSandbox: true,
     timeout: 15000,
   })
@@ -50,40 +39,78 @@ async function launch() {
   )
   page.setDefaultTimeout(7500)
   page.on('pageerror', (err) => console.error(err))
-  await page.click('#welcome button')
+  await page.click('#welcome button').catch(async (err) => {
+    await app.close()
+    throw err
+  })
   return { app, page }
 }
 async function run() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const base = 'http://127.0.0.1:' + server.address().port
-  const owner = await launch()
-  let client
+  execFileSync(
+    'openssl',
+    [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-days',
+      '1',
+      '-subj',
+      '/CN=agent.aero.invalid',
+      '-addext',
+      'subjectAltName=DNS:agent.aero.invalid',
+      '-keyout',
+      'tls.key',
+      '-out',
+      'tls.pem',
+    ],
+    { cwd: directory, stdio: 'ignore' },
+  )
+  writeFileSync(join(directory, 'exempt'), '192.0.2.1')
+  service = await serve({
+    directory,
+    port: 0,
+    host: '127.0.0.1',
+    answer: async (q) => {
+      const action = q.chat
+        ? { op: 'done', text: 'Ответ ' + q.dialog.length }
+        : [
+            { op: 'type', id: 0, text: 'Hello Aero' },
+            { op: 'click', id: 1 },
+            { op: 'done', text: 'Готово' },
+          ][q.history.length]
+      return JSON.stringify({ turn: q.nonce, ...action })
+    },
+  })
+  const client = await launch()
+  const c = client.page
   try {
-    const p = owner.page
-    await p.click('#agent-button')
-    await p.click('summary')
-    await p.fill('#chat-url', base + '/chat')
-    await p.click('#host-open')
-    await p.waitForSelector('#host-status:has-text("Откройте новый чат")')
-    const webchat = owner.app.windows().find((w) => w.url() === base + '/chat')
-    await webchat.fill('textarea', 'Private draft')
-    await p.click('#host-invite')
-    await p.waitForSelector('#host-status:has-text("черновик")')
-    assert.equal(await p.isVisible('#host-result'), false)
-    assert.equal(await webchat.inputValue('textarea'), 'Private draft')
-    await webchat.fill('textarea', '')
-    await p.click('#host-invite')
-    await p.waitForSelector('#host-result')
-    client = await launch()
-    const c = client.page
+    await c.click('#agent-button')
+    await c.waitForSelector('#agent-usage:has-text("100%")')
+    assert.equal(await c.locator('#owner, #server-invite').count(), 0)
+    await c.screenshot({ path: join(tmpdir(), 'chat-start.png') })
+    for (let i = 0; i < 2; i++) {
+      await c.fill('#agent-goal', 'Привет')
+      await c.press('#agent-goal', 'Enter')
+      await c.waitForSelector('.answer:has-text("Ответ ' + i + '")')
+    }
+    await c.click('#hide')
+    await c.click('#agent-button')
+    assert.equal(await c.locator('.answer').count(), 2)
+    await c.click('#agent-new')
+    assert.equal(await c.locator('.bubble').count(), 0)
+    await c.click('#hide')
     await c.fill('#address', base + '/demo')
     await c.press('#address', 'Enter')
     await c.waitForSelector('.selected:has-text("Demo")')
     await c.click('#agent-button')
-    await c.fill('#server-invite', await p.inputValue('#host-result'))
-    await c.click('#agent-open')
-    await c.waitForSelector('#agent-status:has-text("подключено")')
+    await c.click('#agent-site')
     await c.fill('#agent-goal', 'Заполни поле и нажми Apply')
+    if (!(await c.inputValue('#agent-goal')))
+      await c.fill('#agent-goal', 'Повтори')
     await c.click('#agent-go')
     await c.waitForSelector('#agent-status:has-text("Ввести")')
     await c.screenshot({ path: join(tmpdir(), 'agent.png') })
@@ -106,11 +133,15 @@ async function run() {
     await c.click('#agent-confirm')
     await c.waitForSelector('#agent-status:has-text("Страница изменилась")')
     assert.equal(await field(), '')
+    if (!(await c.inputValue('#agent-goal')))
+      await c.fill('#agent-goal', 'Повтори')
     await c.click('#agent-go')
     await c.waitForSelector('#agent-status:has-text("Ввести")')
     await c.click('#agent-stop')
     await c.waitForSelector('#agent-confirm', { state: 'hidden' })
     assert.equal(await field(), '')
+    if (!(await c.inputValue('#agent-goal')))
+      await c.fill('#agent-goal', 'Повтори')
     await c.click('#agent-go')
     await c.waitForSelector('#agent-status:has-text("Ввести")')
     await c.click('#agent-confirm')
@@ -118,35 +149,22 @@ async function run() {
     assert.equal(await field(), 'Hello Aero')
     await c.click('#agent-confirm')
     await c.waitForSelector('.selected:has-text("Submitted")')
-    await c.waitForSelector('#agent-status:has-text("Готово")')
+    await c.waitForSelector('.answer:has-text("Готово")')
     await c.fill('#address', base + '/challenge')
     await c.press('#address', 'Enter')
     await c.waitForSelector('.selected[data-kind=globe]')
     await c.click('#agent-button')
+    await c.click('#agent-site')
     await c.fill('#agent-goal', 'Проверь страницу')
+    if (!(await c.inputValue('#agent-goal')))
+      await c.fill('#agent-goal', 'Повтори')
     await c.click('#agent-go')
     await c.waitForSelector('#agent-status:has-text("проверка человеком")')
     console.log(
-      'Two-profile relay and mock chat: paired, typed, clicked, finished, stopped on CAPTCHA',
+      'Chat without setup, follow-up, reset, percentage, tab opt-in, type, click and CAPTCHA OK',
     )
-  } catch (err) {
-    console.error(
-      'host:',
-      await owner.page
-        .textContent('#host-status', { timeout: 500 })
-        .catch(() => '-'),
-    )
-    if (client)
-      console.error(
-        'client:',
-        await client.page
-          .textContent('#agent-status', { timeout: 500 })
-          .catch(() => '-'),
-      )
-    throw err
   } finally {
-    await client?.app.close()
-    await owner.app.close()
+    await client.app.close()
   }
 }
 run()
@@ -154,4 +172,8 @@ run()
     console.error(err)
     process.exitCode = 1
   })
-  .finally(() => server.close())
+  .finally(() => {
+    server.close()
+    service?.close()
+    rmSync(directory, { recursive: true, force: true })
+  })

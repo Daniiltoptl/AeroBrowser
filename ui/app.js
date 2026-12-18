@@ -809,8 +809,8 @@ document.onclick = (e) => {
 }
 listen((type, data) => {
   switch (type) {
-    case 'host':
-      if (panel === 'agent') hostUpdate(data)
+    case 'usage':
+      assistantUsage(data)
       break
     case 'agent':
       if (panel === 'agent') assistantUpdate(data)

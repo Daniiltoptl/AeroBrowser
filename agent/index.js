@@ -1,14 +1,9 @@
-const { session } = require('electron')
+const { request } = require('./client')
 const { randomUUID } = require('node:crypto')
 const { setTimeout: wait } = require('node:timers/promises')
 const { safe } = require('../navigation')
 const { parse } = require('./protocol')
 const pageOperation = require('./page')
-const { baseURL, post } = require('./relay')
-
-// Cookies normally span all ports on a host. Bind each token to one relay origin.
-const deviceName = (base) =>
-  'aero-device-' + Buffer.from(base).toString('base64url')
 function evaluate(wc, fn, input) {
   return wc.executeJavaScriptInIsolatedWorld(413, [
     { code: '(' + fn.toString() + ')(' + JSON.stringify(input) + ')' },
@@ -16,55 +11,34 @@ function evaluate(wc, fn, input) {
 }
 
 function createAgent(current, send) {
-  const host = require('./host')(send)
-  const storage = session.fromPartition('persist:aero-devices').cookies
-  let job, recording, pairing
+  const dialog = []
+  let job, recording
   const report = (message, state = 'idle', extra = {}) =>
     send('agent', { message, state, ...extra })
-  function stop(message = 'Задача остановлена.') {
-    pairing?.abort()
-    pairing = null
+  function stop(message = 'Остановлено.', reply = false) {
     recording?.kill()
     job?.controller.abort()
-    if (job || recording || message !== 'Задача остановлена.') report(message)
+    if (job || recording || message !== 'Остановлено.')
+      report(message, 'idle', { reply })
     recording = null
     job = null
   }
-  async function pair(url) {
-    const base = baseURL(url)
-    const code = new URL(url).hash.slice(1)
-    if (!/^[a-f0-9]{64}$/.test(code))
-      throw Error('Вставьте полную ссылку приглашения.')
-    if (pairing) return
-    const activePair = (pairing = new AbortController())
-    let device
-    try {
-      const response = await post(
-        base,
-        '/pair',
-        { code },
-        null,
-        AbortSignal.any([activePair.signal, AbortSignal.timeout(10000)]),
-      )
-      if (activePair !== pairing) return
-      device = response.session
-    } finally {
-      if (activePair === pairing) pairing = null
-    }
-    if (!/^[a-f0-9]{64}$/.test(device)) throw Error('Неверный ответ сервера.')
-    await storage.set({
-      url: base,
-      name: deviceName(base),
-      value: device,
-      httpOnly: true,
-      secure: base.startsWith('https:'),
-      expirationDate: Date.now() / 1000 + 30 * 86400,
-    })
-    await storage.flushStore()
-    report('Устройство подключено.', 'idle', { connected: base })
+  let revision = 0
+  async function exchange(route, data, signal) {
+    const id = ++revision
+    const response = await request(route, data, signal)
+    if (response.usage && id === revision) send('usage', response.usage)
+    if (response.status === 429)
+      throw Error('Не хватает лимита. Он восстановится постепенно.')
+    if (response.status === 409)
+      throw Error('Сейчас много задач. Повтори чуть позже.')
+    if (response.status !== 200)
+      throw Error('Чат временно недоступен. Попробуй ещё раз.')
+    return response
   }
   function check(task) {
     if (task !== job) throw Error('Остановлено')
+    if (!task.site) return
     if (
       current() !== task.tab ||
       task.wc.isDestroyed() ||
@@ -91,31 +65,41 @@ function createAgent(current, send) {
         'Выполнено восемь шагов. Проверьте страницу перед продолжением.',
       )
     const nonce = randomUUID()
-    const context = await run(task, pageOperation, {
-      op: 'read',
-      nonce,
-      readText: task.readText,
-    })
-    const n = task.history.length + 1
-    report('Шаг ' + n + ' · Жду ответ в чате…', 'busy')
-    const [device] = await storage.get({
-      url: task.base,
-      name: deviceName(task.base),
-    })
-    check(task)
-    if (!device) throw Error('Подключите устройство по ссылке приглашения.')
-    const { result } = await post(
-      task.base,
-      '/step',
-      { goal: task.goal, nonce, context, history: task.history },
-      device.value,
-      task.controller.signal,
+    const context = task.site
+      ? await run(task, pageOperation, {
+          op: 'read',
+          nonce,
+          readText: true,
+        })
+      : { items: [], snippets: [] }
+    report('Думаю…', 'busy')
+    const { result } = await exchange(
+      '/chat',
+      {
+        goal: task.goal,
+        nonce,
+        context,
+        history: task.history,
+        chat: !task.site,
+        dialog: task.site ? [] : dialog,
+      },
+      AbortSignal.any([task.controller.signal, AbortSignal.timeout(185000)]),
     )
     check(task)
     const action =
       typeof result === 'string' ? parse(result, nonce, context.items) : null
     if (!action) throw Error('Не удалось проверить ответ модели.')
-    if (action.op === 'done') return stop(action.text)
+    if (action.op === 'done') {
+      if (!task.site) {
+        dialog.push({
+          question: task.goal.slice(0, 600),
+          answer: action.text.slice(0, 900),
+        })
+        if (dialog.length > 4) dialog.shift()
+      }
+      return stop(action.text, true)
+    }
+    if (!task.site) throw Error('Для действий выбери вкладку.')
     task.action = { ...action, nonce }
     if (action.op === 'scroll') return perform(task)
     const summary =
@@ -154,19 +138,12 @@ function createAgent(current, send) {
   }
   function handle(cmd, data) {
     if (cmd === 'agent-stop') return stop()
-    if (cmd.startsWith('host-')) return host.handle(cmd, data)
-    if (cmd === 'agent-pair')
-      return pair(data).catch((e) =>
-        report(
-          /^[А-ЯЁ]/.test(e.message)
-            ? e.message
-            : 'Некорректная ссылка приглашения.',
-        ),
-      )
-    if (cmd === 'agent-disconnect') {
+    if (cmd === 'agent-usage' && !job)
+      return exchange('/usage', {}, AbortSignal.timeout(8000)).catch(() => {})
+    if (cmd === 'agent-new') {
       stop()
-      if (safe(data)) storage.remove(data, deviceName(data)).catch(() => {})
-      return report('Устройство отключено.', 'idle', { connected: '' })
+      dialog.length = 0
+      return
     }
     if (cmd === 'agent-voice') {
       if (job || recording) return
@@ -184,20 +161,23 @@ function createAgent(current, send) {
       if (job || recording) return
       const tab = current(),
         wc = tab.view?.webContents
-      if (!wc || tab.loading || !safe(wc.getURL()))
-        return stop('Сначала откройте сайт и дождитесь его загрузки.')
-      if (!safe(data.url)) return stop('Подключите сервер по приглашению.')
-      const site = new URL(wc.getURL()).origin
-      if (site !== data.site || site === data.url || !data.goal.trim())
-        return stop('Укажите задачу на отдельном сайте.')
+      const site = data.site
+      if (
+        site &&
+        (!wc ||
+          tab.loading ||
+          !safe(wc.getURL()) ||
+          site !== new URL(wc.getURL()).origin ||
+          tab.id !== data.tab)
+      )
+        return stop('Дождись загрузки и выбери вкладку.')
+      if (!data.goal.trim()) return stop('Напиши сообщение.')
       job = {
         tab,
         wc,
         site,
-        base: data.url,
         controller: new AbortController(),
         goal: data.goal.slice(0, 2000),
-        readText: data.readText === true,
         history: [],
       }
     } else if (
@@ -213,7 +193,7 @@ function createAgent(current, send) {
         stop(
           /^[А-ЯЁ]/.test(err.message)
             ? err.message
-            : 'Страница или чат недоступны. Задача остановлена.',
+            : 'Не удалось подключиться. Попробуй ещё раз.',
         )
     })
   }
@@ -222,7 +202,7 @@ function createAgent(current, send) {
     stop,
     shutdown() {
       stop()
-      host.close()
+      dialog.length = 0
     },
   }
 }

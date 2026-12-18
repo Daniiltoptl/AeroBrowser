@@ -177,4 +177,4 @@ async function post(base, route, payload, session, signal) {
     )
   return data
 }
-module.exports = { listen, baseURL, post }
+module.exports = { listen, baseURL, post, validStep }

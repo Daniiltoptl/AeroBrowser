@@ -2,6 +2,10 @@ name: Aero VPS
 on:
   workflow_dispatch:
     inputs:
+      activate:
+        description: Start the public HTTPS chat and verify one fresh reply
+        type: boolean
+        default: false
       prepare_tls:
         description: Prepare the public TLS certificate for Aero clients
         type: boolean
@@ -141,3 +145,22 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: bash docs/vps/ssh.sh ${{ inputs.restart_owner && 'restart' || 'owner' }}
+
+  activate:
+    if: always() && inputs.activate && needs.check.result == 'success' && (!inputs.deploy || needs.deploy.result == 'success')
+    needs: [check, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Activate the pinned HTTPS chat
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: bash docs/vps/ssh.sh activate
+      - name: Verify from outside the VPS
+        run: node docs/vps/verify.cjs

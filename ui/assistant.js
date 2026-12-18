@@ -1,174 +1,148 @@
-// Only the local shell receives this script. The chat runs in a separate session.
+// Local, in-memory transcript. Never interpret site labels or replies as markup.
+const conversation = []
+let chatDraft = ''
 function assistantSite(url) {
   const target = $('#agent-site')
   if (!target) return
-  const site = url ? new URL(url).origin : ''
-  if (target.dataset.origin === site) return
+  const site = url && /^https?:/.test(url) ? new URL(url).origin : ''
+  if (target.dataset.origin === site && target.dataset.tab === String(page.id))
+    return
   target.dataset.origin = site
-  target.textContent = site || 'Откройте сайт в этой вкладке'
-  $('#agent-go').disabled = !site
+  target.dataset.tab = page.id
+  target.hidden = !site
+  target.setAttribute('aria-pressed', 'false')
+  target.querySelector('span').textContent = site ? new URL(site).hostname : ''
 }
-function assistantUpdate({ message, state, turn, dictation, connected }) {
-  if (!$('#agent-status')) return
-  if (connected !== undefined) {
-    localStorage.setItem('agentServer', connected)
-    displayServer()
+function appendBubble(who, text) {
+  const bubble = document.createElement('div')
+  bubble.className = 'bubble ' + who
+  bubble.dir = 'auto'
+  bubble.textContent = text
+  $('#agent-log').append(bubble)
+}
+function rememberMessage(who, text) {
+  conversation.push({ who, text })
+  appendBubble(who, text)
+  if (conversation.length > 80) {
+    conversation.shift()
+    $('#agent-log').firstChild.remove()
   }
-  $('#agent-status').textContent = message
-  $('#agent-status').dataset.state = state
-  $('#agent-actions').hidden = state === 'idle'
+  $('#agent-empty').hidden = true
+}
+function assistantUpdate({ message, state, turn, dictation, reply }) {
+  const status = $('#agent-status')
+  if (!status) return
+  const idle = state === 'idle'
+  if (reply) rememberMessage('answer', message)
+  status.textContent = reply ? '' : message
+  status.dataset.state = state
+  $('#agent-actions').hidden = idle
   $('#agent-confirm').hidden = state !== 'confirm'
   $('#agent-confirm').onclick = () => {
     $('#agent-confirm').disabled = true
     send('agent-confirm', turn)
   }
   $('#agent-confirm').disabled = false
-  $('#agent-compose').disabled = state !== 'idle'
-  $('#agent-chat').disabled = state !== 'idle'
-  if (message)
-    (state === 'idle'
-      ? $('#agent-status')
-      : $('#agent-actions')
-    ).scrollIntoView({ block: 'nearest' })
+  $('#agent-compose').disabled = !idle
+  const goal = $('#agent-goal')
   if (dictation) {
-    const goal = $('#agent-goal')
     goal.value = (goal.value + ' ' + dictation).trim().slice(0, 2000)
-    goal.focus()
+    goal.oninput()
   }
+  if (idle) goal.focus()
+  const feed = $('#agent-feed')
+  feed.scrollTop = feed.scrollHeight
 }
-function displayServer() {
-  const server = localStorage.getItem('agentServer')
-  $('#server-invite').hidden = !!server
-  $('#agent-open').textContent = server
-    ? 'Отключиться'
-    : 'Подключить устройство'
-  $('.agent-intro small').textContent = server || 'Нужно приглашение'
-}
-function hostUpdate({ message, online, invite }) {
-  if (!$('#host-status')) return
-  $('#host-status').textContent = message
-  $('#host-stop').hidden = !online
-  $('#host-result').hidden = !invite
-  $('#host-result').value = invite || ''
-  if ($('#owner').open)
-    (invite ? $('#host-result') : $('#host-status')).scrollIntoView({
-      block: 'nearest',
-    })
+let budget
+function assistantUsage(data) {
+  budget = data
+  const el = $('#agent-usage')
+  if (!el) return
+  el.textContent = data.unlimited
+    ? 'Безлимит'
+    : 'Осталось · 5 ч  ' + data.hours + '%   ·   7 дней  ' + data.week + '%'
 }
 function assistantPanel() {
-  const body = $('#body')
-  body.innerHTML = `
+  $('#body').innerHTML = `
     <div id="assistant">
-      <div class="agent-intro"><i></i><div><strong>Веб-чат</strong><small>Через окно чата</small></div></div>
-      <fieldset id="agent-chat">
-        <input id="server-invite" type="password" placeholder="Ссылка приглашения" aria-label="Ссылка приглашения" autocomplete="off">
-        <button id="agent-open"></button>
-      </fieldset>
-      <div id="agent-site" dir="ltr"></div>
-      <fieldset id="agent-compose">
-        <div class="ask">
-          <textarea id="agent-goal" rows="4" maxlength="2000" placeholder="Например, найди на странице расписание" aria-label="Задача"></textarea>
-          <div class="row">
-            <button id="agent-mic" title="Диктовка в Windows" aria-label="Диктовка"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></button>
-            <button class="primary" id="agent-go" disabled>Запустить</button>
-          </div>
+      <div id="agent-feed">
+        <div id="agent-empty">
+          <i>${icon('spark')}</i>
+          <strong>Чем помочь?</strong>
+          <small>Владелец сервиса видит сообщения. Не отправляй личные данные.</small>
         </div>
-        <label>Добавить текст страницы<input id="agent-read" type="checkbox"></label>
-        <p>Владелец сервера и чат получат задание и названия видимых кнопок, ссылок и полей. Если включить текст, им также уйдут отрывки со страницы. Не используйте на сайтах с личными данными.</p>
-      </fieldset>
-      <div id="agent-status" role="status"></div>
-      <div id="agent-actions" class="row" hidden>
-        <button id="agent-stop">Остановить</button><button id="agent-confirm" class="primary">Разрешить</button>
+        <div id="agent-log" role="log" aria-label="Сообщения"></div>
+        <div id="agent-status" role="status"></div>
+        <div id="agent-actions" class="row" hidden>
+          <button id="agent-stop">Остановить</button><button id="agent-confirm" class="primary">Разрешить</button>
+        </div>
       </div>
-      <details id="owner">
-        <summary>Сервер владельца</summary>
-        <p>Только для владельца. Используйте отдельный профиль без личных данных, сторонних подключений и доступа к платежам. Приглашайте только доверенных людей.</p>
-        <label for="chat-url">Адрес нового чата</label>
-        <input id="chat-url" type="url" placeholder="https://…" autocomplete="off">
-        <button id="host-open">Открыть чат ↗</button>
-        <p>Войдите и откройте пустой чат. Оставьте окно открытым. Модель выбирает сервис.</p>
-        <label for="host-base">Адрес сервера для клиентов</label>
-        <input id="host-base" type="url" value="http://127.0.0.1:47821" autocomplete="off">
-        <p>Для других устройств нужен HTTPS-прокси на порт 47821.</p>
-        <button id="host-invite">Запустить и создать приглашение</button>
-        <p id="host-status"></p>
-        <input id="host-result" aria-label="Приглашение" readonly hidden>
-        <button id="host-stop" hidden>Остановить сервер</button>
-        <button id="host-revoke">Отозвать все приглашения и сеансы</button>
-      </details>
+      <fieldset id="agent-compose">
+        <textarea id="agent-goal" rows="1" maxlength="2000" placeholder="Напиши сообщение…" aria-label="Сообщение"></textarea>
+        <div class="row">
+          <button id="agent-new" title="Новый чат" aria-label="Новый чат">${icon('plus')}</button>
+          <button id="agent-site" aria-pressed="false" title="Использовать вкладку. В чат попадут названия элементов и фрагменты видимого текста." hidden>${icon('globe')}<span dir="ltr"></span></button>
+          <button id="agent-mic" title="Диктовка в Windows" aria-label="Диктовка"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></button>
+          <button class="primary" id="agent-go" title="Отправить" aria-label="Отправить" disabled><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>
+        </div>
+      </fieldset>
+      <div id="agent-usage" title="Остаток за скользящие 5 часов и 7 дней"></div>
     </div>`
-  $('.agent-intro i').innerHTML = icon('spark')
-  const url = $('#chat-url')
-  const goal = $('#agent-goal')
-  url.value = localStorage.getItem('agentChat') || 'https://muse.ai/thread/new'
-  displayServer()
-  $('#host-base').value =
-    localStorage.getItem('hostBase') || 'http://127.0.0.1:47821'
-  $('#host-result').onclick = (e) => e.target.select()
-  $('#host-invite').onclick = () => {
-    const base = $('#host-base').value.trim()
-    if (URL.canParse(base))
-      localStorage.setItem('hostBase', new URL(base).origin)
-    send('host-invite', base)
-  }
-  $('#host-stop').onclick = () => send('host-stop')
-  $('#host-revoke').onclick = () => {
-    if (confirm('Отключить все устройства и остановить сервер?'))
-      send('host-revoke')
-  }
-  send('host-status')
+  if (budget) assistantUsage(budget)
+  send('agent-usage')
+  for (const m of conversation) appendBubble(m.who, m.text)
+  $('#agent-empty').hidden = conversation.length > 0
   assistantSite(page.url)
-  $('#agent-open').onclick = () => {
-    const server = localStorage.getItem('agentServer')
-    if (server) return send('agent-disconnect', server)
-    const invite = $('#server-invite')
-    if (!invite.value.trim()) return invite.focus()
-    assistantUpdate({ message: 'Подключаюсь…', state: 'busy' })
-    send('agent-pair', invite.value.trim())
-    invite.value = ''
+  const goal = $('#agent-goal')
+  const site = $('#agent-site')
+  const go = $('#agent-go')
+  const feed = $('#agent-feed')
+  feed.scrollTop = feed.scrollHeight
+  site.onclick = () => {
+    site.setAttribute(
+      'aria-pressed',
+      String(site.getAttribute('aria-pressed') !== 'true'),
+    )
+    goal.focus()
   }
-  $('#host-open').onclick = () => {
-    const link = url.value.trim()
-    if (
-      !URL.canParse(link) ||
-      new URL(link).username ||
-      new URL(link).password ||
-      !(
-        link.startsWith('https://') || /^http:\/\/127\.0\.0\.1:\d+\//.test(link)
-      )
-    ) {
-      return assistantUpdate({
-        message: 'Введите публичный HTTPS-адрес чата.',
-        state: 'idle',
-      })
-    }
-    const u = new URL(link)
-    u.hash = ''
-    u.search = ''
-    url.value = u.href
-    localStorage.setItem('agentChat', url.value)
-    send('host-open', url.value)
+  goal.oninput = () => {
+    chatDraft = goal.value
+    go.disabled = !chatDraft.trim()
+    goal.style.height = 'auto'
+    goal.style.height = Math.min(goal.scrollHeight, 144) + 'px'
   }
-  $('#agent-go').onclick = () => {
-    if (!localStorage.getItem('agentServer')) return $('#server-invite').focus()
-    if (!goal.value.trim()) return goal.focus()
-    assistantUpdate({ message: 'Проверяю вкладку…', state: 'busy' })
+  goal.value = chatDraft
+  goal.oninput()
+  goal.focus()
+  $('#agent-new').onclick = () => {
+    conversation.length = 0
+    chatDraft = ''
+    send('agent-new')
+    assistantPanel()
+  }
+  go.onclick = () => {
+    const text = goal.value.trim()
+    if (!text || $('#agent-compose').disabled) return
+    const useSite = !site.hidden && site.getAttribute('aria-pressed') === 'true'
+    rememberMessage('mine', text)
+    goal.value = ''
+    goal.oninput()
+    assistantUpdate({ message: 'Думаю…', state: 'busy' })
     send('agent-run', {
-      goal: goal.value,
-      site: $('#agent-site').dataset.origin,
-      url: localStorage.getItem('agentServer') || '',
-      readText: $('#agent-read').checked,
+      goal: text,
+      site: useSite ? site.dataset.origin : '',
+      tab: page.id,
     })
   }
-  $('#agent-stop').onclick = () => {
-    send('agent-stop')
-    assistantUpdate({ message: 'Остановлено', state: 'idle' })
+  goal.onkeydown = (event) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault()
+      go.click()
+    }
   }
+  $('#agent-stop').onclick = () => send('agent-stop')
   $('#agent-mic').onclick = () => {
-    assistantUpdate({
-      message: 'Слушаю… После диктовки проверьте текст.',
-      state: 'busy',
-    })
+    assistantUpdate({ message: 'Слушаю…', state: 'busy' })
     send('agent-voice')
   }
 }
