@@ -63,6 +63,8 @@ case ${1:-} in
       51) fail 'Start the private desktop first.' ;;
       53) fail 'A relay is already active. Close the owner window manually before restarting.' ;;
       54) fail 'Unable to verify the detached owner instance. No restart performed.' ;;
+      56) fail 'Owner application path could not be verified. No restart performed.' ;;
+      57) fail 'Owner runtime could not be verified. No restart performed.' ;;
       55) fail 'The owner window has not finished closing.' ;;
       *) fail 'The owner window did not confirm loading. Check the private desktop.' ;;
     esac

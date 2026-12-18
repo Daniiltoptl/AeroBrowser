@@ -20,10 +20,17 @@ if ready; then
   if curl -q --noproxy '*' -s --max-time 3 -o /dev/null http://127.0.0.1:47821/step; then exit 53; fi
   pid=$(cat "$signal")
   [[ $pid =~ ^[1-9][0-9]*$ ]] || exit 54
-  args="/proc/$pid/cmdline"
-  grep -Fzxq -- '--aero-owner' "$args" || exit 54
-  grep -Fzxq -- "--user-data-dir=$HOME/.config/aero-owner" "$args" || exit 54
-  [[ $(readlink "/proc/$pid/exe") == /opt/aero-electron-*/electron ]] || exit 54
+  # Check the exact four arguments of our detached, verified Electron command.
+  # Ubuntu may not expose /proc/PID/exe across AppArmor profiles.
+  mapfile -d '' -t args < "/proc/$pid/cmdline" || exit 54
+  [[ ${#args[@]} == 4 && ${args[2]} == --aero-owner ]] || exit 54
+  [[ ${args[3]} == "--user-data-dir=$HOME/.config/aero-owner" ]] || exit 54
+  [[ ${args[1]} == "$HOME/Aero-VPS/current/Aero-linux-x64/resources/app.asar" ]] || exit 56
+  runtime="/opt/aero-electron-$(cat Aero-linux-x64/version)/electron"
+  [[ ${args[0]} == "$runtime" ]] || exit 57
+  read -r expected _ < executable.sha256
+  printf '%s  %s\n' "$expected" "$runtime" | sha256sum -c --status || exit 57
+  [[ $(cat "$signal") == "$pid" ]] || exit 54
   kill -TERM "$pid"
   for _ in {1..15}; do
     if ! kill -0 "$pid" 2>/dev/null || [[ ! -f $signal ]]; then break; fi
