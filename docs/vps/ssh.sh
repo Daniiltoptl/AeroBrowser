@@ -77,7 +77,11 @@ case ${1:-} in
     remote "bash -c $script -- $revision" <"$tmp/config" || rc=$?
     case $rc in
       0) grep -Fxq AERO_ONLINE "$tmp/out" || fail 'Startup did not finish.' ;;
-      55) fail 'Owner profile busy. Close the previous owner window.' ;;
+      55)
+        for item in MATCH_UID MATCH_CWD MATCH_RUNTIME MATCH_FLAG MATCH_PROFILE MATCH_ASAR MATCH_LOCK DENIED UNAVAILABLE; do
+          if grep -Fxq "$item" "$tmp/out"; then echo "::notice::$item"; fi
+        done
+        fail 'Owner profile busy. Close the previous owner window.' ;;
       60) fail 'Install the approved revision first.' ;;
       71) fail 'Service settings unavailable.' ;;
       72) fail 'The private desktop is not ready to answer.' ;;

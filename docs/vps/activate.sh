@@ -25,6 +25,17 @@ try:
     args=(proc/'cmdline').read_bytes().split(b'\0')
     exe=(proc/'exe').resolve()
     release=(proc/'cwd').resolve()
+    checks={
+        'UID':proc.stat().st_uid==os.getuid(),
+        'CWD':release.parent==home/'Aero-VPS/releases',
+        'RUNTIME':exe==Path('/opt/aero-electron-45.8.1/electron'),
+        'FLAG':b'--aero-owner' in args,
+        'PROFILE':os.fsencode('--user-data-dir='+str(profile)) in args,
+        'ASAR':any(a.startswith(os.fsencode(str(home/'Aero-VPS')+'/')) and a.endswith(b'/Aero-linux-x64/resources/app.asar') for a in args),
+        'LOCK':(profile/'SingletonLock').is_symlink() and os.readlink(profile/'SingletonLock').endswith('-'+str(pid))
+    }
+    for name,ok in checks.items():
+        if ok: print('MATCH_'+name)
     if not (proc.stat().st_uid==os.getuid() and
             release.parent == home/'Aero-VPS/releases' and
             exe==Path('/opt/aero-electron-45.8.1/electron') and
@@ -34,6 +45,12 @@ try:
     if release==Path.cwd() and (home/'.config/aero-service/enabled').exists(): sys.exit(0)
     signal.pidfd_send_signal(fd,signal.SIGTERM)
 except ProcessLookupError: pass
+except PermissionError:
+    print('DENIED')
+    sys.exit(1)
+except Exception:
+    print('UNAVAILABLE')
+    sys.exit(1)
 PY
 sleep 3
 touch "$dir/enabled"
