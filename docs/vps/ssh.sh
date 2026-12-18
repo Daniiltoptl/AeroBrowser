@@ -46,5 +46,21 @@ case ${1:-} in
       fi
     done
     ;;
+  deploy)
+    digest=$(sha256sum aero-vps.tar.gz | cut -d ' ' -f 1)
+    revision=$(cat docs/vps/revision)
+    [[ $revision =~ ^[0-9a-f]{40}$ && $digest =~ ^[0-9a-f]{64}$ ]] || fail 'Invalid release metadata.'
+    script=$(python3 -c 'import shlex, sys; print(shlex.quote(sys.stdin.read()))' < docs/vps/install.sh)
+    rc=0
+    remote "bash -c $script -- $digest $revision" < aero-vps.tar.gz || rc=$?
+    case $rc in
+      0) grep -Fxq AERO_INSTALLED "$tmp/out" || fail 'Missing installation confirmation.' ;;
+      41) fail 'The VPS blocked the Chromium sandbox. A local administrator must configure it.' ;;
+      42) fail 'Missing Linux shared libraries. See docs/vps.' ;;
+      43) fail 'Browser startup test failed. The active build was left unchanged.' ;;
+      *) fail 'The upload or release installation failed.' ;;
+    esac
+    echo 'Verified archive and browser startup. The new release is ready in ~/Aero-VPS/current.'
+    ;;
   *) fail 'Unknown operation.' ;;
 esac

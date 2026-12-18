@@ -1,12 +1,15 @@
 name: Aero VPS
 on:
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Install the approved build after SSH verification
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
-      - .github/workflows/aero-vps.yml
-      - docs/vps/ssh.sh
-      - docs/vps/check.sh
+      - docs/vps/revision
 permissions:
   contents: read
 concurrency:
@@ -19,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Verify pinned SSH host and Aero account
@@ -29,3 +32,61 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: bash docs/vps/ssh.sh check
+
+  build:
+    needs: check
+    if: github.event_name == 'push' || inputs.deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Select a pinned revision from main history
+        run: |
+          revision=$(cat docs/vps/revision)
+          [[ $revision =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$revision" HEAD
+          mkdir source
+          git archive "$revision" | tar -x -C source
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Test and package Aero for Ubuntu
+        working-directory: source
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build -- --platform=linux --arch=x64
+      - name: Include desktop launchers
+        run: |
+          mv source/dist dist
+          bash docs/vps/bundle.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: aero-vps
+          path: aero-vps.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: aero-vps
+      - name: Transfer, verify and activate the bundle
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: bash docs/vps/ssh.sh deploy
