@@ -6,7 +6,7 @@ const http = require('node:http')
 const assert = require('node:assert/strict')
 
 const chatPage = String.raw`<!doctype html><title>Test chat</title>
-<button>Muse Ember 1.1</button><textarea></textarea>
+<textarea placeholder="Message"></textarea>
 <button onclick="respond()">Send</button>
 <script>
 function respond(){
@@ -64,11 +64,11 @@ async function run() {
     await p.click('summary')
     await p.fill('#chat-url', base + '/chat')
     await p.click('#host-open')
-    await p.waitForSelector('#host-status:has-text("Выберите")')
+    await p.waitForSelector('#host-status:has-text("Откройте новый чат")')
     const webchat = owner.app.windows().find((w) => w.url() === base + '/chat')
     await webchat.fill('textarea', 'Private draft')
     await p.click('#host-invite')
-    await p.waitForSelector('#host-status:has-text("пустой чат")')
+    await p.waitForSelector('#host-status:has-text("черновик")')
     assert.equal(await p.isVisible('#host-result'), false)
     assert.equal(await webchat.inputValue('textarea'), 'Private draft')
     await webchat.fill('textarea', '')

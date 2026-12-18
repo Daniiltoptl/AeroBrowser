@@ -55,15 +55,18 @@ case ${1:-} in
       fi
     done
     ;;
-  owner)
+  owner|restart)
     rc=0
-    remote bash -s < docs/vps/open-owner.sh || rc=$?
+    remote bash -s -- "$1" < docs/vps/open-owner.sh || rc=$?
     case $rc in
       0) grep -Fxq AERO_WINDOW "$tmp/out" || fail 'Window signal missing.' ;;
       51) fail 'Start the private desktop first.' ;;
+      53) fail 'A relay is already active. Close the owner window manually before restarting.' ;;
+      54) fail 'Unable to verify the detached owner instance. No restart performed.' ;;
+      55) fail 'The owner window has not finished closing.' ;;
       *) fail 'The owner window did not confirm loading. Check the private desktop.' ;;
     esac
-    echo 'Owner window loaded. Only the owner can verify the account and model.'
+    echo 'Owner window loaded. The web service chooses the model.'
     ;;
   deploy)
     digest=$(sha256sum aero-vps.tar.gz | cut -d ' ' -f 1)

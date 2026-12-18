@@ -10,8 +10,27 @@ app.whenReady().then(() => {
         `<!doctype html><meta charset="utf-8"><title>Fake title</title>
       <div id="login"><input type="password"></div>
       <script>
-        function loggedIn(){ document.body.innerHTML='<select name="model"><option>Other</option></select><textarea aria-label="Message"></textarea><button aria-label="Send">Send</button>' }
-        function addModel(){document.querySelector('select').add(new Option('Muse Ember 1.1'))}
+        function composer(){
+          document.body.innerHTML='<textarea aria-label="Message"></textarea><button aria-label="Send" onclick="respond()">Send</button>'
+        }
+        function loggedIn(){
+          sessionStorage.setItem('signedIn','true')
+          composer()
+          history.replaceState({},'', '/thread/old')
+          document.body.insertAdjacentHTML('afterbegin','<div data-message-item="true" data-message-role="assistant">Tip</div>')
+          document.querySelector('textarea').value='Private draft'
+        }
+        function respond(){
+          const editor=document.querySelector('textarea')
+          const data=JSON.parse(editor.value.trim().split('\\n').at(-1))
+          const answer=document.createElement('div')
+          answer.dataset.messageItem='true'
+          answer.dataset.messageRole='assistant'
+          answer.textContent=JSON.stringify({turn:data.turn,op:'done',text:'Reply from test chat'})
+          document.body.append(answer)
+          editor.value=''
+        }
+        if(sessionStorage.getItem('signedIn')) composer()
       </script>`,
         { headers: { 'Content-Type': 'text/html' } },
       )

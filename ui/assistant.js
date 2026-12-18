@@ -59,7 +59,7 @@ function assistantPanel() {
   const body = $('#body')
   body.innerHTML = `
     <div id="assistant">
-      <div class="agent-intro"><i></i><div><strong>Muse Ember 1.1</strong><small>Через окно чата</small></div></div>
+      <div class="agent-intro"><i></i><div><strong>Веб-чат</strong><small>Через окно чата</small></div></div>
       <fieldset id="agent-chat">
         <input id="server-invite" type="password" placeholder="Ссылка приглашения" aria-label="Ссылка приглашения" autocomplete="off">
         <button id="agent-open"></button>
@@ -86,7 +86,7 @@ function assistantPanel() {
         <label for="chat-url">Адрес нового чата</label>
         <input id="chat-url" type="url" placeholder="https://…" autocomplete="off">
         <button id="host-open">Открыть чат ↗</button>
-        <p>Войдите, выберите Muse Ember 1.1 и оставьте окно открытым. Совместимость с чатом нужно проверить.</p>
+        <p>Войдите и откройте пустой чат. Оставьте окно открытым. Модель выбирает сервис.</p>
         <label for="host-base">Адрес сервера для клиентов</label>
         <input id="host-base" type="url" value="http://127.0.0.1:47821" autocomplete="off">
         <p>Для других устройств нужен HTTPS-прокси на порт 47821.</p>

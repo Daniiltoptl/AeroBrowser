@@ -48,13 +48,32 @@ function chatOperation({ op, text, turn, origin }) {
     )
     return { line: line || '' }
   }
-  if (
-    document.querySelector(
+  const hasHistory = () =>
+    !!document.querySelector(
       item +
         ', [data-message-author-role],[data-role="assistant"],.assistant-message',
     )
-  )
-    return { error: 'Откройте новый чат без предыдущих сообщений.' }
+  const newThread = () =>
+    !isMuse || /^\/thread\/new\/?$/.test(location.pathname)
+  const blocked = () =>
+    [
+      ...document.querySelectorAll(
+        'input[type=email],input[autocomplete=username],input[autocomplete="one-time-code"],input[aria-label="Mobile number or email" i],button,[role=button]',
+      ),
+    ].some(
+      (el) =>
+        visible(el) &&
+        (el.tagName === 'INPUT' ||
+          /^(log in|sign in|sign up|войти|вход)$/i.test(
+            (el.ariaLabel || el.innerText || '').trim(),
+          )),
+    )
+  if (isMuse && blocked())
+    return {
+      ok: false,
+      reason: 'login',
+      error: 'Войдите в аккаунт в окне чата.',
+    }
   const editors = [
     ...document.querySelectorAll('textarea,[contenteditable=true]'),
   ].filter(
@@ -66,80 +85,66 @@ function chatOperation({ op, text, turn, origin }) {
   )
   const preferred = editors.filter((el) =>
     el.matches(
-      '[aria-label="Message" i],[placeholder="Message" i],[aria-label="Сообщение" i]',
+      '[aria-label="Message" i],[placeholder="Message" i],[aria-label="Сообщение" i],[placeholder="Сообщение" i],[aria-label="Повідомлення" i],[placeholder="Повідомлення" i]',
     ),
   )
-  if (preferred.length === 1 && isMuse)
-    editors.splice(0, editors.length, preferred[0])
-  if (op === 'ready' || op === 'prepare') {
-    if (editors.length !== 1) return { ok: false, reason: 'login' }
-    if ((editors[0].value ?? editors[0].innerText).trim())
-      return { ok: false, reason: 'draft' }
-  }
-  const exactModel = /(?:^|\s)(?:muse[\s-]*)?ember[\s-]*1[.]1(?:$|\s|[·,])/i
-  const models = [
-    ...document.querySelectorAll(
-      'select,button,[role=combobox],[role=radio][aria-checked=true],[data-model]',
-    ),
-  ].filter(
-    (el) =>
-      visible(el) &&
-      !el.closest(
-        '[role=listbox],[role=menu],[role=option],[aria-selected=false],[aria-checked=false]',
-      ),
-  )
-  const matches = (el) =>
-    exactModel.test(
-      el.tagName === 'SELECT'
-        ? el.selectedOptions[0]?.textContent?.trim() || ''
-        : [el.innerText, el.ariaLabel, el.dataset.model]
-            .filter(Boolean)
-            .join(' ')
-            .trim(),
+  // Never read a draft into the main process. Never submit to an existing conversation.
+  const draft = (el) => !!(el.value ?? el.innerText).trim()
+  if (
+    editors.some(draft) ||
+    [...document.querySelectorAll('input[type=file]')].some(
+      (el) => el.files?.length,
     )
-  if (!models.some(matches)) {
-    // Only change a labelled model select on the configured chat. No arbitrary clicks.
-    if (op === 'prepare' && (isMuse || location.hostname === '127.0.0.1')) {
-      const options = models
-        .filter(
-          (el) =>
-            el.tagName === 'SELECT' &&
-            !el.disabled &&
-            !el.multiple &&
-            /model|модел/i.test(
-              [el.ariaLabel, el.name, el.id, el.labels?.[0]?.innerText].join(
-                ' ',
-              ),
-            ),
-        )
-        .flatMap((el) =>
-          [...el.options].filter(
-            (opt) =>
-              !opt.disabled &&
-              /^(muse[\s-]+)?ember[\s-]+1[.]1$/i.test(opt.textContent.trim()),
-          ),
-        )
-      if (options.length === 1) {
-        const select = options[0].closest('select')
-        select.selectedIndex = options[0].index
-        for (const type of ['input', 'change'])
-          select.dispatchEvent(new Event(type, { bubbles: true }))
-        return { ok: false, reason: 'selecting' }
-      }
-    }
-    return op === 'send'
-      ? { error: 'В окне чата выберите Muse Ember 1.1.' }
-      : { ok: false, reason: 'model' }
-  }
-  if (op === 'ready' || op === 'prepare') return { ok: true }
-  if (editors.length !== 1)
+  ) {
     return {
-      error:
-        'Не удалось однозначно найти поле сообщения. Откройте обычный текстовый чат.',
+      ok: false,
+      reason: 'draft',
+      error: 'В чате есть черновик. Сохраните его и очистите поле.',
     }
-  const editor = editors[0]
-  if ((editor.value ?? editor.innerText).trim())
-    return { error: 'В чате уже есть черновик. Сохраните его и очистите поле.' }
+  }
+  const fields = isMuse ? preferred : editors
+  if (fields.length !== 1) {
+    return {
+      ok: false,
+      reason: 'login',
+      error: 'Откройте чат с пустым полем сообщения.',
+    }
+  }
+  const editor = fields[0]
+  if (op === 'guard') return { ok: true }
+  if (hasHistory() || !newThread()) {
+    return {
+      ok: false,
+      reason: 'history',
+      error: 'Откройте новый чат без предыдущих сообщений.',
+    }
+  }
+  // The hosted web chat chooses its own model and has no model picker.
+  // For other configured providers require an explicit chat composer or send control.
+  if (
+    !isMuse &&
+    !preferred.length &&
+    ![...document.querySelectorAll('button,[role=button]')].some(
+      (el) =>
+        visible(el) &&
+        /^(send(-button| message| prompt)?|отправить( сообщение)?|submit prompt)$/i.test(
+          (
+            el.ariaLabel ||
+            el.title ||
+            el.innerText ||
+            el.dataset.testid ||
+            ''
+          ).trim(),
+        ),
+    )
+  )
+    return {
+      ok: false,
+      reason: 'composer',
+      error: 'Не найдено поле веб-чата с кнопкой отправки.',
+    }
+  if (op === 'ready') return { ok: true }
+  if (op !== 'send') return { error: 'Команда чата не поддерживается.' }
   editor.focus()
   if (editor.tagName === 'TEXTAREA') {
     Object.getOwnPropertyDescriptor(
@@ -155,7 +160,10 @@ function chatOperation({ op, text, turn, origin }) {
       if (
         location.origin !== origin ||
         !editor.isConnected ||
-        !(editor.value ?? editor.innerText).includes(turn)
+        hasHistory() ||
+        !newThread() ||
+        (isMuse && blocked()) ||
+        (editor.value ?? editor.innerText).trim() !== text.trim()
       )
         return resolve({ error: 'Чат не принял текст. Проверьте окно чата.' })
       const container = editor.closest('form') || document

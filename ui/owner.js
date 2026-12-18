@@ -15,8 +15,8 @@ window.aero.listen((type, data) => {
   }
   if (type !== 'host') return
   el('state').textContent = data.online
-    ? 'Muse Ember 1.1 · Локальный сервер включён'
-    : 'Muse Ember 1.1 · Подключение'
+    ? 'Веб-чат · Локальный сервер включён'
+    : 'Веб-чат · Подключение'
   el('message').textContent = data.message
   el('stop').hidden = !data.online
   el('invite').disabled = !data.online

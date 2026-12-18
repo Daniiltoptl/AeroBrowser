@@ -69,7 +69,8 @@ function host(send, owner = null) {
     if (!owner || !chat || relay || watching) return
     const wc = chat.webContents
     watching = true
-    let attempts = 0
+    let reopened = false,
+      emptySince = 0
     const tick = async () => {
       if (!watching || chat?.webContents !== wc || wc.isDestroyed()) return
       try {
@@ -79,24 +80,34 @@ function host(send, owner = null) {
           new URL(url).origin !== origin ||
           wc.isLoadingMainFrame()
             ? { reason: 'login' }
-            : await inspect(wc, attempts < 2 ? 'prepare' : 'ready')
+            : await inspect(wc, 'ready')
         if (!watching || chat?.webContents !== wc) return
-        if (state?.ok) {
-          stopWatching()
-          await handle('host-start', 'http://127.0.0.1:47821')
-          return
+        if (!state?.ok) emptySince = 0
+        // A successful sign-in can redirect to the inbox. Retry once, never loop.
+        if (
+          state?.reason === 'history' &&
+          !reopened &&
+          entry === 'https://muse.ai/thread/new'
+        ) {
+          reopened = true
+          report('После входа открылся предыдущий диалог. Открываю новый чат…')
+          const guard = await inspect(wc, 'guard')
+          if (guard?.ok && watching && chat?.webContents === wc)
+            await wc.loadURL(entry)
+        } else if (state?.ok) {
+          if (emptySince) {
+            stopWatching()
+            await handle('host-start', 'http://127.0.0.1:47821')
+            return
+          }
+          emptySince = Date.now()
+          report('Проверяю поле нового чата…')
+        } else {
+          const message =
+            state?.error ||
+            'Войдите в аккаунт в окне ниже. После входа Aero подключится автоматически.'
+          if (message !== last) report(message)
         }
-        if (state?.reason === 'selecting') attempts++
-        const message =
-          state?.error ||
-          {
-            draft: 'В чате есть черновик. Сохраните его перед подключением.',
-            model:
-              'В чате не видна Ember 1.1. Проверьте список моделей и доступ по тарифу.',
-            selecting: 'Проверяю выбранную модель…',
-          }[state?.reason] ||
-          'Войдите в аккаунт в окне ниже. Aero проверит доступность модели.'
-        if (message !== last) report(message)
       } catch (e) {
         if (!watching) {
           if (chat?.webContents === wc)
@@ -137,16 +148,23 @@ function host(send, owner = null) {
       if (result?.error) throw Error(result.error)
       return result
     }
-    // Each step uses a fresh, empty conversation. Never read another user's thread.
+    // Do not navigate away from an unsent draft, even between two steps.
     check()
+    await use('guard')
     await wc.loadURL(entry)
-    for (let i = 0; i < 20; i++) {
-      await wait(350)
-      const ready = await use(i < 2 ? 'prepare' : 'ready')
-      if (ready.ok) break
-      if (i === 19)
+    let consecutive = 0
+    for (let i = 0; i < 32; i++) {
+      await wait(400)
+      check()
+      const ready = await inspect(wc, 'ready')
+      check()
+      if (ready?.reason === 'draft') throw Error(ready.error)
+      if (ready?.ok) consecutive++
+      else consecutive = 0
+      if (consecutive >= 3) break
+      if (i === 31)
         throw Error(
-          'Не найден пустой чат с выбранной моделью. Проверьте окно сервера.',
+          ready?.error || 'Не найден пустой чат. Проверьте окно сервера.',
         )
     }
     await use('send', prompt(goal, nonce, context, history))
@@ -162,6 +180,11 @@ function host(send, owner = null) {
     if (cmd === 'host-hide' && owner)
       return report('Доступ только по приглашению.')
     if (cmd === 'host-reset' && owner && chat) {
+      const wc = chat.webContents
+      if (safe(wc.getURL()) && new URL(wc.getURL()).origin === origin) {
+        const current = await inspect(wc, 'guard')
+        if (current?.reason === 'draft') return report(current.error)
+      }
       stopWatching()
       relay?.close()
       relay = null
@@ -302,10 +325,10 @@ function host(send, owner = null) {
       }
       if (owner) {
         report(
-          'Войдите в аккаунт в окне ниже. Aero проверит доступность модели.',
+          'Войдите в аккаунт в окне ниже. После входа Aero подключится автоматически.',
         )
         watch()
-      } else report('Выберите модель в пустом чате и оставьте окно открытым.')
+      } else report('Откройте новый чат и оставьте окно открытым.')
       return true
     }
     if ((cmd === 'host-invite' || cmd === 'host-start') && !starting) {
@@ -318,8 +341,7 @@ function host(send, owner = null) {
           const result = await inspect(wc, 'ready')
           if (!result?.ok)
             throw Error(
-              result?.error ||
-                'Откройте пустой чат с выбранной Muse Ember 1.1. Проверьте название модели и поле ввода.',
+              result?.error || 'Откройте пустой чат и проверьте поле ввода.',
             )
           if (chat?.webContents !== wc) return
           const saved = fs.existsSync(file)
@@ -344,7 +366,7 @@ function host(send, owner = null) {
         }
         if (cmd === 'host-start')
           return report(
-            'Модель выбрана. Подключайте только доверенные устройства.',
+            'Модель выбирает сервис. Подключайте только доверенные устройства.',
           )
         report(
           'Одноразовая ссылка действует 10 минут. Устройство получит доступ на 30 дней.',
