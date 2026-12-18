@@ -26,11 +26,11 @@ app.whenReady().then(() => {
           const answer=document.createElement('div')
           answer.dataset.messageItem='true'
           answer.dataset.messageRole='assistant'
-          answer.textContent=JSON.stringify({turn:data.turn,op:'done',text:'Reply from test chat'})
+          answer.textContent=JSON.stringify({turn:data.turn,op:'done',text:data.task.match(/AERO_[0-9a-f]{12}$/)?.[0] || 'Reply from test chat'})
           document.body.append(answer)
           editor.value=''
         }
-        if(sessionStorage.getItem('signedIn')) composer()
+        if(${process.env.AERO_OWNER_PROBE === '1'} || sessionStorage.getItem('signedIn')) composer()
       </script>`,
         { headers: { 'Content-Type': 'text/html' } },
       )
